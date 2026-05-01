@@ -54,6 +54,7 @@ pub struct App {
     desktop_installed: bool,
     show_install_dialog: bool,
     show_logs_window: bool,
+    show_lang_dialog: bool,
     daemon_logs: String,
     deps: tracker::Deps,
 
@@ -176,7 +177,7 @@ impl App {
             tracker_enabled: tracker::is_enabled(),
             desktop_installed: desktop::is_installed(),
             show_install_dialog: matches!(tracker_status, TrackerStatus::NotInstalled),
-            show_logs_window: false, daemon_logs: String::new(),
+            show_logs_window: false, show_lang_dialog: false, daemon_logs: String::new(),
             deps: tracker::Deps::check(),
             tracker_status,
             action_pending: None, action_rx: None,
@@ -364,6 +365,7 @@ impl eframe::App for App {
 
         self.draw_install_dialog(ctx);
         self.draw_logs_window(ctx);
+        self.draw_lang_dialog(ctx);
         self.draw_top_panel(ctx);
         self.draw_bottom_panel(ctx);
         self.draw_stats_panel(ctx);
@@ -643,25 +645,59 @@ impl App {
         ui.label(RichText::new(t.tools_lang).strong().color(Color32::from_rgb(106,160,255)));
         ui.separator();
         ui.indent("lang", |ui| {
-            for group in Lang::all_grouped() {
-                ui.label(RichText::new(group.label).small().color(TEXT_DIM));
-                for &lang in group.langs {
-                    let selected = lang == self.lang;
-                    let label = if lang.is_regional_approximation() {
-                        format!("{}  {}  ⚠", lang.flag(), lang.native_name())
-                    } else {
-                        format!("{}  {}", lang.flag(), lang.native_name())
-                    };
-                    if ui.selectable_label(selected, label).clicked() {
-                        self.lang = lang;
-                        self.save_prefs();
-                        ui.close_menu();
-                    }
-                }
-                ui.add_space(2.0);
+            // Bouton unique : ouvre une fenêtre avec liste déroulante.
+            let label = format!("  {}  {}  ▾", self.lang.flag(), self.lang.native_name());
+            if ui.button(label).clicked() {
+                self.show_lang_dialog = true;
+                ui.close_menu();
             }
-            ui.label(RichText::new(t.regional_warn).small().color(TEXT_DIM).italics());
         });
+    }
+
+    fn draw_lang_dialog(&mut self, ctx: &egui::Context) {
+        if !self.show_lang_dialog { return; }
+        let t = self.t();
+        let mut open = true;
+        let title = format!("{} ▾", t.tools_lang);
+        egui::Window::new(title)
+            .open(&mut open)
+            .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+            .resizable(false)
+            .collapsible(false)
+            .show(ctx, |ui| {
+                ui.add_space(4.0);
+
+                let current = self.lang;
+                let selected_text = format!("{}  {}", current.flag(), current.native_name());
+
+                egui::ComboBox::from_id_salt("lang_combo")
+                    .width(280.0)
+                    .selected_text(selected_text)
+                    .show_ui(ui, |ui| {
+                        for (gi, group) in Lang::all_grouped().iter().enumerate() {
+                            if gi > 0 { ui.separator(); }
+                            ui.label(RichText::new(group.label).small().color(TEXT_DIM));
+                            for &lang in group.langs {
+                                let warn = if lang.is_regional_approximation() { "  ⚠" } else { "" };
+                                let label = format!("{}  {}{}", lang.flag(), lang.native_name(), warn);
+                                if ui.selectable_value(&mut self.lang, lang, label).clicked() {
+                                    self.save_prefs();
+                                }
+                            }
+                        }
+                    });
+
+                ui.add_space(8.0);
+                if self.lang.is_regional_approximation() {
+                    ui.colored_label(Color32::from_rgb(251,191,36),
+                        RichText::new(format!("⚠ {}", t.regional_warn)).small());
+                    ui.add_space(4.0);
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("OK").clicked() { self.show_lang_dialog = false; }
+                });
+            });
+        if !open { self.show_lang_dialog = false; }
     }
 
     fn draw_install_dialog(&mut self, ctx: &egui::Context) {

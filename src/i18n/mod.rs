@@ -2,9 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-mod en; mod fr; mod es; mod pt; mod de; mod nl; mod it; mod ro;
+mod en; mod fr; mod qc; mod es; mod pt; mod de; mod nl; mod it; mod ro;
 mod da; mod sv; mod no; mod fi;
-mod pl; mod cs; mod sk; mod hu; mod el; mod tr;
+mod pl; mod cs; mod sk; mod hu; mod el; mod tr; mod eu;
 mod ar; mod he;
 mod zh; mod ja; mod ko;
 mod hi; mod th; mod vi; mod id; mod si;
@@ -12,9 +12,9 @@ mod br; mod al;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Lang {
-    En, Fr, Es, Pt, De, Nl, It, Ro,
+    En, Fr, Qc, Es, Pt, De, Nl, It, Ro,
     Da, Sv, No, Fi,
-    Pl, Cs, Sk, Hu, El, Tr,
+    Pl, Cs, Sk, Hu, El, Tr, Eu,
     Ar, He,
     Zh, Ja, Ko,
     Hi, Th, Vi, Id, Si,
@@ -37,17 +37,26 @@ impl Lang {
             .or_else(|_| std::env::var("LC_ALL"))
             .unwrap_or_default()
             .to_ascii_lowercase();
-        match raw.split('_').next().unwrap_or("") {
-            "fr" => Lang::Fr, "es" => Lang::Es, "pt" => Lang::Pt, "de" => Lang::De,
-            "nl" => Lang::Nl, "it" => Lang::It, "ro" => Lang::Ro,
-            "da" => Lang::Da, "sv" => Lang::Sv, "nb" | "nn" | "no" => Lang::No, "fi" => Lang::Fi,
-            "pl" => Lang::Pl, "cs" => Lang::Cs, "sk" => Lang::Sk, "hu" => Lang::Hu,
-            "el" => Lang::El, "tr" => Lang::Tr,
-            "ar" => Lang::Ar, "he" | "iw" => Lang::He,
-            "zh" => Lang::Zh, "ja" => Lang::Ja, "ko" => Lang::Ko,
-            "hi" => Lang::Hi, "th" => Lang::Th, "vi" => Lang::Vi, "id" => Lang::Id,
-            "si" => Lang::Si,
-            "br" => Lang::Br,
+        let lang_part = raw.split(|c: char| c == '_' || c == '.' || c == '@').next().unwrap_or("");
+        let country_part = raw.split('_').nth(1)
+            .map(|s| s.split(|c: char| c == '.' || c == '@').next().unwrap_or(""))
+            .unwrap_or("");
+        match (lang_part, country_part) {
+            ("fr", "ca") => Lang::Qc,
+            ("fr", _)    => Lang::Fr,
+            ("es", _) => Lang::Es, ("pt", _) => Lang::Pt, ("de", _) => Lang::De,
+            ("nl", _) => Lang::Nl, ("it", _) => Lang::It, ("ro", _) => Lang::Ro,
+            ("da", _) => Lang::Da, ("sv", _) => Lang::Sv,
+            ("nb", _) | ("nn", _) | ("no", _) => Lang::No,
+            ("fi", _) => Lang::Fi,
+            ("pl", _) => Lang::Pl, ("cs", _) => Lang::Cs, ("sk", _) => Lang::Sk,
+            ("hu", _) => Lang::Hu, ("el", _) => Lang::El, ("tr", _) => Lang::Tr,
+            ("eu", _) => Lang::Eu,
+            ("ar", _) => Lang::Ar, ("he", _) | ("iw", _) => Lang::He,
+            ("zh", _) => Lang::Zh, ("ja", _) => Lang::Ja, ("ko", _) => Lang::Ko,
+            ("hi", _) => Lang::Hi, ("th", _) => Lang::Th, ("vi", _) => Lang::Vi,
+            ("id", _) => Lang::Id, ("si", _) => Lang::Si,
+            ("br", _) => Lang::Br,
             _ => Lang::En,
         }
     }
@@ -57,6 +66,8 @@ impl Lang {
         match self {
             Lang::En => "English",
             Lang::Fr => "Français",
+            Lang::Qc => "Français québécois",
+            Lang::Eu => "Euskara",
             Lang::Es => "Español",
             Lang::Pt => "Português",
             Lang::De => "Deutsch",
@@ -93,6 +104,8 @@ impl Lang {
         match self {
             Lang::En => "🇬🇧",
             Lang::Fr => "🇫🇷",
+            Lang::Qc => "🇨🇦",
+            Lang::Eu => "🇪🇸",
             Lang::Es => "🇪🇸",
             Lang::Pt => "🇵🇹",
             Lang::De => "🇩🇪",
@@ -133,6 +146,7 @@ impl Lang {
     pub fn t(&self) -> &'static Strings {
         match self {
             Lang::En => &en::STRINGS,  Lang::Fr => &fr::STRINGS,
+            Lang::Qc => &qc::STRINGS,
             Lang::Es => &es::STRINGS,  Lang::Pt => &pt::STRINGS,
             Lang::De => &de::STRINGS,  Lang::Nl => &nl::STRINGS,
             Lang::It => &it::STRINGS,  Lang::Ro => &ro::STRINGS,
@@ -141,6 +155,7 @@ impl Lang {
             Lang::Pl => &pl::STRINGS,  Lang::Cs => &cs::STRINGS,
             Lang::Sk => &sk::STRINGS,  Lang::Hu => &hu::STRINGS,
             Lang::El => &el::STRINGS,  Lang::Tr => &tr::STRINGS,
+            Lang::Eu => &eu::STRINGS,
             Lang::Ar => &ar::STRINGS,  Lang::He => &he::STRINGS,
             Lang::Zh => &zh::STRINGS,  Lang::Ja => &ja::STRINGS,
             Lang::Ko => &ko::STRINGS,
@@ -158,10 +173,10 @@ pub struct LangGroup {
 }
 
 const GROUPS: &[LangGroup] = &[
-    LangGroup { label: "Romance",       langs: &[Lang::Fr, Lang::Es, Lang::Pt, Lang::It, Lang::Ro] },
+    LangGroup { label: "Romance",       langs: &[Lang::Fr, Lang::Qc, Lang::Es, Lang::Pt, Lang::It, Lang::Ro] },
     LangGroup { label: "Germanic",      langs: &[Lang::En, Lang::De, Lang::Nl, Lang::Da, Lang::Sv, Lang::No] },
     LangGroup { label: "Slavic",        langs: &[Lang::Pl, Lang::Cs, Lang::Sk] },
-    LangGroup { label: "Other European",langs: &[Lang::El, Lang::Hu, Lang::Fi, Lang::Tr] },
+    LangGroup { label: "Other European",langs: &[Lang::El, Lang::Hu, Lang::Fi, Lang::Tr, Lang::Eu] },
     LangGroup { label: "Middle East",   langs: &[Lang::Ar, Lang::He] },
     LangGroup { label: "East Asian",    langs: &[Lang::Zh, Lang::Ja, Lang::Ko] },
     LangGroup { label: "South / SE Asian", langs: &[Lang::Hi, Lang::Th, Lang::Vi, Lang::Id, Lang::Si] },
