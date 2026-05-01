@@ -1,82 +1,105 @@
 # Session Timeline
 
-Visualisation graphique de l'historique d'utilisation d'un ordinateur Linux/GNOME : alimentation, sessions utilisateur, état de l'écran (actif / veille), verrouillages.
+> 🇬🇧 **English** · 🇫🇷 [Français](README.fr.md)
 
-![App](assets/session-timeline.svg)
+**See, at a glance, when your computer has actually been used.**
+
+Session Timeline displays the recent history of your Linux/GNOME computer on an interactive horizontal timeline: when it was powered on, when your user sessions were open, and when your screen was active or asleep.
+
+Useful to answer questions like:
+- *“At what time did I lock my computer last Friday?”*
+- *“How many hours was my PC actually in use this week?”*
+- *“Did my computer reboot during the night?”*
+- *“When was my session unlocked yesterday morning?”*
+
+The data comes from `journalctl` (no telemetry, no network — everything stays on your machine).
+
+<p align="center">
+  <img src="assets/session-timeline.svg" alt="Session Timeline icon" width="120">
+</p>
+
+## Features
+
+- **Three parallel tracks**: power on/off, user session(s) open/closed/locked, screen active/sleep
+- **Interactive timeline**: scroll-wheel zoom centered on the pointer, click-and-drag to pan, time axis adapts from hours to weeks/months
+- **Per-user breakdown** of active session durations
+- **Built-in stats panel**: total time per state, percentages, counters (boots, logins, locks, screen sleeps)
+- **Optional companion daemon** for fine-grained screen lock/unlock and sleep events
+- **CSV export** of all events
+- **Native GNOME integration**: appears in the Activities menu, no terminal required
 
 ## Installation
 
-### Option 1 — Paquet `.deb` (Ubuntu / Debian / Mint / PopOS)
+### Option 1 — `.deb` package (Ubuntu / Debian / Mint / PopOS)
 
-Téléchargez `session-timeline_<version>_amd64.deb` depuis les releases puis :
+Download `session-timeline_<version>_amd64.deb` from [Releases](../../releases), then:
 
 ```bash
 sudo apt install ./session-timeline_0.1.0-1_amd64.deb
 ```
 
-Ou double-cliquez sur le `.deb` depuis votre navigateur de fichiers — le centre de logiciels GNOME prend la suite.
+Or just double-click the `.deb` from your file manager — GNOME Software will handle the install.
 
-L'application apparaît directement dans le menu **Activités**. Désinstallation : `sudo apt remove session-timeline` (ou via le centre de logiciels).
+The app appears directly in the **Activities** menu. To uninstall: `sudo apt remove session-timeline` (or via GNOME Software).
 
-### Option 2 — AppImage (toutes distros Linux)
+### Option 2 — AppImage (any Linux distribution)
 
-Téléchargez `Session_Timeline-x86_64.AppImage` depuis les releases puis :
+Download `Session_Timeline-x86_64.AppImage` from [Releases](../../releases), then:
 
 ```bash
 chmod +x Session_Timeline-x86_64.AppImage
 ./Session_Timeline-x86_64.AppImage
 ```
 
-Aucune installation système, l'AppImage tourne en place. Pour l'intégrer au menu Activités, utilise un outil comme [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher) ou utilise le menu Outils → Intégration au menu système depuis l'app.
+No system installation needed; the AppImage runs in place. To integrate it into the Activities menu, use a tool like [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher) or use **Tools → System integration** from inside the app.
 
-### Option 3 — Compilation depuis les sources
+### Option 3 — Build from source
 
-Nécessite [Rust](https://rustup.rs/) installé.
+Requires [Rust](https://rustup.rs/) installed.
 
 ```bash
-git clone https://github.com/<user>/session-timeline.git
+git clone https://github.com/Belenos-Toutatis/session-timeline.git
 cd session-timeline
-./launch.sh        # compile et lance
-# ou :
-./install.sh       # compile + installe l'icône dans le menu Activités
+./launch.sh        # compile and run
+# or:
+./install.sh       # compile + install icon into the Activities menu
 ```
 
-## Daemon de suivi optionnel
+## Optional companion daemon
 
-Un petit daemon (`screen-state-tracker`) s'installe via le menu Outils → « Installer le daemon ». Il enregistre dans le journal système les événements de verrouillage / déverrouillage et les mises en veille de l'écran, ce qui rend la timeline beaucoup plus précise pour le futur.
+A small daemon (`screen-state-tracker`) installs from **Tools → Install the daemon**. It listens for GNOME's DBus signals and records lock/unlock and screen sleep events into the system journal, making the timeline much more precise from then on.
 
-Le daemon démarre automatiquement à chaque ouverture de session. Désinstallable depuis le même menu.
+The daemon starts automatically with each session opening, and can be uninstalled from the same menu.
 
-## Usage
+## Keyboard shortcuts
 
-- **Molette** : zoom centré sur le pointeur
-- **Clic-glisser** : déplacer la timeline horizontalement
-- **F11** : plein écran (toggle)
-- **Ctrl+M** : maximiser la fenêtre
-- **Ctrl+R** : recharger les données
-- **Ctrl+E** : exporter les événements en CSV
-- **0** : ajuster la vue à la fenêtre
+- **Mouse wheel** — zoom centered on pointer
+- **Click-and-drag** — pan the timeline horizontally
+- **F11** — toggle fullscreen
+- **Ctrl+M** — toggle window maximization
+- **Ctrl+R** — reload data
+- **Ctrl+E** — export events to CSV
+- **0** — fit the view to the time range
 
-## Dépendances système
+## System dependencies
 
-Pré-installées par défaut sur Ubuntu/GNOME (Le `.deb` les installe automatiquement si manquantes) :
-- `dbus-monitor`, `systemd-cat`, `journalctl` — pour le daemon optionnel
-- `zenity` — pour le dialogue de désinstallation graphique
-- `policykit-1` — pour les actions nécessitant une élévation de privilèges
-- `fonts-dejavu-core` — police d'affichage
+Pre-installed by default on Ubuntu/GNOME (the `.deb` installs them automatically if missing):
+- `dbus-monitor`, `systemd-cat`, `journalctl` — required by the optional daemon
+- `zenity` — for the graphical uninstall dialog
+- `policykit-1` — for actions requiring elevated privileges
+- `fonts-dejavu-core` — display font
 
-Optionnel :
-- `openrazer-daemon` — fournit en bonus des événements écran si tu as un périphérique Razer
+Optional:
+- `openrazer-daemon` — provides bonus screen events if you have a Razer device
 
-## Construire les paquets de distribution
+## Building distribution packages
 
 ```bash
 ./dist/build-packages.sh
-# → produit dist/session-timeline_<version>_amd64.deb
-# → produit dist/Session_Timeline-x86_64.AppImage
+# → produces dist/session-timeline_<version>_amd64.deb
+# → produces dist/Session_Timeline-x86_64.AppImage
 ```
 
-## Licence
+## License
 
-MIT — voir [LICENSE](LICENSE).
-# session-timeline
+MIT — see [LICENSE](LICENSE).

@@ -1,0 +1,105 @@
+# Session Timeline
+
+> 🇫🇷 **Français** · 🇬🇧 [English](README.md)
+
+**Voyez, en un coup d'œil, à quels moments votre ordinateur a réellement été utilisé.**
+
+Session Timeline affiche l'historique récent de votre ordinateur Linux/GNOME sur une chronologie horizontale interactive : quand il était allumé, quand vos sessions utilisateur étaient ouvertes, et quand votre écran était actif ou en veille.
+
+Pratique pour répondre à des questions comme :
+- *« À quelle heure ai-je verrouillé mon ordinateur vendredi dernier ? »*
+- *« Combien d'heures mon PC a-t-il vraiment été utilisé cette semaine ? »*
+- *« Mon ordinateur a-t-il redémarré pendant la nuit ? »*
+- *« Quand ma session a-t-elle été déverrouillée hier matin ? »*
+
+Les données proviennent de `journalctl` (pas de télémétrie, pas de réseau — tout reste sur votre machine).
+
+<p align="center">
+  <img src="assets/session-timeline.svg" alt="Icône Session Timeline" width="120">
+</p>
+
+## Fonctionnalités
+
+- **Trois pistes parallèles** : alimentation on/off, session(s) utilisateur ouverte/fermée/verrouillée, écran actif/en veille
+- **Timeline interactive** : zoom à la molette centré sur le pointeur, clic-glisser pour déplacer, axe de temps adaptatif (heures → semaines → mois)
+- **Détail par utilisateur** des durées de session actives
+- **Panneau de statistiques** intégré : temps total par état, pourcentages, compteurs (démarrages, ouvertures, verrouillages, mises en veille écran)
+- **Daemon compagnon optionnel** pour capter en plus les verrouillages d'écran et mises en veille
+- **Export CSV** de tous les événements
+- **Intégration native à GNOME** : apparaît dans le menu Activités, aucun terminal nécessaire
+
+## Installation
+
+### Option 1 — Paquet `.deb` (Ubuntu / Debian / Mint / PopOS)
+
+Téléchargez `session-timeline_<version>_amd64.deb` depuis les [Releases](../../releases), puis :
+
+```bash
+sudo apt install ./session-timeline_0.1.0-1_amd64.deb
+```
+
+Ou double-cliquez sur le `.deb` depuis votre navigateur de fichiers — le centre de logiciels GNOME prend la suite.
+
+L'application apparaît directement dans le menu **Activités**. Désinstallation : `sudo apt remove session-timeline` (ou via le centre de logiciels).
+
+### Option 2 — AppImage (toutes distros Linux)
+
+Téléchargez `Session_Timeline-x86_64.AppImage` depuis les [Releases](../../releases), puis :
+
+```bash
+chmod +x Session_Timeline-x86_64.AppImage
+./Session_Timeline-x86_64.AppImage
+```
+
+Aucune installation système — l'AppImage tourne en place. Pour l'intégrer au menu Activités, utilisez un outil comme [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher) ou le menu **Outils → Intégration au menu système** depuis l'app.
+
+### Option 3 — Compilation depuis les sources
+
+Nécessite [Rust](https://rustup.rs/) installé.
+
+```bash
+git clone https://github.com/Belenos-Toutatis/session-timeline.git
+cd session-timeline
+./launch.sh        # compile et lance
+# ou :
+./install.sh       # compile + installe l'icône dans le menu Activités
+```
+
+## Daemon compagnon optionnel
+
+Un petit daemon (`screen-state-tracker`) s'installe via le menu **Outils → Installer le daemon**. Il écoute les signaux DBus de GNOME et enregistre les événements de verrouillage / déverrouillage d'écran et de mise en veille dans le journal système, rendant la timeline beaucoup plus précise dès lors.
+
+Le daemon démarre automatiquement à chaque ouverture de session. Désinstallable depuis le même menu.
+
+## Raccourcis clavier
+
+- **Molette** : zoom centré sur le pointeur
+- **Clic-glisser** : déplace la timeline horizontalement
+- **F11** : bascule plein écran
+- **Ctrl+M** : bascule maximisation de la fenêtre
+- **Ctrl+R** : recharge les données
+- **Ctrl+E** : exporte les événements en CSV
+- **0** : ajuste la vue à la plage
+
+## Dépendances système
+
+Pré-installées par défaut sur Ubuntu/GNOME (le `.deb` les installe automatiquement si manquantes) :
+- `dbus-monitor`, `systemd-cat`, `journalctl` — pour le daemon optionnel
+- `zenity` — pour le dialogue de désinstallation graphique
+- `policykit-1` — pour les actions nécessitant une élévation de privilèges
+- `fonts-dejavu-core` — police d'affichage
+
+Optionnel :
+- `openrazer-daemon` — fournit en bonus des événements écran si vous avez un périphérique Razer
+
+## Construire les paquets de distribution
+
+```bash
+./dist/build-packages.sh
+# → produit dist/session-timeline_<version>_amd64.deb
+# → produit dist/Session_Timeline-x86_64.AppImage
+```
+
+## Licence
+
+MIT — voir [LICENSE](LICENSE).

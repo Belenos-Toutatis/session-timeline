@@ -2,7 +2,7 @@
 name = "session-timeline"
 version = "0.1.0"
 edition = "2021"
-description = "Visualisation graphique de l'historique d'utilisation d'un ordinateur Linux/GNOME : alimentation, sessions, écran, verrouillages."
+description = "Interactive timeline showing when your Linux/GNOME computer was used: power, sessions, and screen state."
 authors = ["Emmanuel Wenner"]
 license = "MIT"
 readme = "README.md"
@@ -34,10 +34,13 @@ maintainer = "Emmanuel Wenner"
 copyright = "2026, Emmanuel Wenner"
 license-file = ["LICENSE", "0"]
 extended-description = """\
-Visualise l'historique d'utilisation d'un ordinateur Linux/GNOME sur 3 pistes \
-parallèles : alimentation, sessions utilisateur, état de l'écran. Lit les \
-événements depuis journalctl. Inclut un daemon DBus optionnel pour capturer \
-en plus les verrouillages d'écran et mises en veille."""
+See, at a glance, when your computer has actually been used. Session Timeline displays \
+the recent history of your Linux/GNOME computer on an interactive horizontal timeline: \
+when it was powered on, when user sessions were open, and when the screen was active or \
+asleep. Useful for answering questions like 'at what time did I lock my computer last \
+Friday?' or 'how long was my PC actually used this week?'. Data comes from journalctl \
+— no telemetry, no network. An optional DBus daemon adds fine-grained screen lock and \
+sleep events."""
 section = "utils"
 priority = "optional"
 depends = "$auto, dbus, fonts-dejavu-core, libgtk-3-0, policykit-1, zenity"
