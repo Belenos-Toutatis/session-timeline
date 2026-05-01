@@ -1,6 +1,8 @@
 # Session Timeline
 
-> 🇬🇧 **English** · 🇫🇷 [Français](README.fr.md)
+> 🇬🇧 **English** · 🇫🇷 [Français](README.fr.md) · 🇪🇸 [Español](README.es.md) · 🇩🇪 [Deutsch](README.de.md)
+>
+> The application itself is available in **30 languages** (see Tools → Language).
 
 **See, at a glance, when your computer has actually been used.**
 
@@ -27,6 +29,7 @@ The data comes from `journalctl` (no telemetry, no network — everything stays 
 - **Optional companion daemon** for fine-grained screen lock/unlock and sleep events
 - **CSV export** of all events
 - **Native GNOME integration**: appears in the Activities menu, no terminal required
+- **Multilingual UI**: 30 languages with native flag selector (Tools → Language)
 
 ## Installation
 

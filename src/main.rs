@@ -1,6 +1,7 @@
 mod app;
 mod csv_export;
 mod desktop;
+mod i18n;
 mod journal;
 mod model;
 mod prefs;

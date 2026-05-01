@@ -1,3 +1,4 @@
+use crate::i18n::Strings;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 
@@ -17,20 +18,27 @@ pub enum EventKind {
 }
 
 impl EventKind {
-    pub fn label(&self) -> &'static str {
+    /// Label dans la langue sélectionnée (utilisé pour les marqueurs et tooltips).
+    pub fn label(&self, t: &Strings) -> &'static str {
         match self {
-            EventKind::Boot => "Démarrage",
-            EventKind::Reboot => "Redémarrage",
-            EventKind::Shutdown => "Arrêt",
-            EventKind::SessionOpen => "Ouverture session",
-            EventKind::SessionClose => "Fermeture session",
-            EventKind::ScreenSleep => "Mise en veille écran",
-            EventKind::ScreenWake => "Sortie de veille écran",
-            EventKind::SessionLock => "Verrouillage",
-            EventKind::SessionUnlock => "Déverrouillage",
-            EventKind::SystemSuspend => "Suspend système",
-            EventKind::SystemResume => "Reprise système",
+            EventKind::Boot => t.ev_boot,
+            EventKind::Reboot => t.ev_reboot,
+            EventKind::Shutdown => t.ev_shutdown,
+            EventKind::SessionOpen => t.ev_session_open,
+            EventKind::SessionClose => t.ev_session_close,
+            EventKind::ScreenSleep => t.ev_screen_sleep,
+            EventKind::ScreenWake => t.ev_screen_wake,
+            EventKind::SessionLock => t.ev_lock,
+            EventKind::SessionUnlock => t.ev_unlock,
+            EventKind::SystemSuspend => t.ev_suspend,
+            EventKind::SystemResume => t.ev_resume,
         }
+    }
+
+    /// Label en anglais (utilisé pour le CSV — portable).
+    pub fn label_en(&self) -> &'static str {
+        use crate::i18n::Lang;
+        self.label(Lang::En.t())
     }
 
     pub fn track(&self) -> Track {
@@ -89,16 +97,17 @@ pub enum SegmentState {
 }
 
 impl SegmentState {
-    pub fn label(&self) -> String {
+    /// Label affiché dans le segment (langue sélectionnée).
+    pub fn label(&self, t: &Strings) -> String {
         match self {
-            SegmentState::PowerOn => "Allumé".into(),
-            SegmentState::PowerOff => "Éteint / reboot".into(),
+            SegmentState::PowerOn => t.state_on.into(),
+            SegmentState::PowerOff => t.state_off_reboot.into(),
             SegmentState::SessionOpen(u) => u.clone(),
-            SegmentState::SessionLocked(u) => format!("{} (verrouillée)", u),
-            SegmentState::SessionClosed => "Aucune session".into(),
-            SegmentState::ScreenOn => "Écran actif".into(),
-            SegmentState::ScreenOff => "En veille".into(),
-            SegmentState::Unknown => "Inconnu".into(),
+            SegmentState::SessionLocked(u) => format!("{}{}", u, t.state_locked_suf),
+            SegmentState::SessionClosed => t.state_no_session.into(),
+            SegmentState::ScreenOn => t.state_screen_active.into(),
+            SegmentState::ScreenOff => t.state_screen_sleep.into(),
+            SegmentState::Unknown => t.state_unknown.into(),
         }
     }
 

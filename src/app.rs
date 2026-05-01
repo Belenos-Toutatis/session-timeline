@@ -1,5 +1,6 @@
 use crate::csv_export;
 use crate::desktop;
+use crate::i18n::{Lang, Strings};
 use crate::journal;
 use crate::model::{fmt_duration, Event, EventKind, Segment, SegmentState, Track};
 use crate::prefs::Prefs;
@@ -61,6 +62,13 @@ pub struct App {
 
     is_fullscreen: bool,
     is_maximized: bool,
+
+    lang: Lang,
+}
+
+impl App {
+    /// Raccourci vers les chaînes traduites.
+    fn t(&self) -> &'static Strings { self.lang.t() }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,18 +81,18 @@ enum ActionKind {
 }
 
 impl ActionKind {
-    fn label(&self) -> String {
+    fn label(&self, t: &Strings) -> String {
         match self {
-            ActionKind::DaemonStart => "Démarrage du daemon".into(),
-            ActionKind::DaemonStop => "Arrêt du daemon".into(),
-            ActionKind::DaemonRestart => "Redémarrage du daemon".into(),
-            ActionKind::DaemonEnable => "Activation auto du daemon".into(),
-            ActionKind::DaemonDisable => "Désactivation auto du daemon".into(),
-            ActionKind::DaemonInstall => "Installation du daemon".into(),
-            ActionKind::DaemonUninstall => "Désinstallation du daemon".into(),
-            ActionKind::DesktopInstall => "Inscription au menu système".into(),
-            ActionKind::DesktopUninstall => "Retrait du menu système".into(),
-            ActionKind::InstallPkg(pkg) => format!("Installation du paquet {}", pkg),
+            ActionKind::DaemonStart => t.act_d_start.into(),
+            ActionKind::DaemonStop => t.act_d_stop.into(),
+            ActionKind::DaemonRestart => t.act_d_restart.into(),
+            ActionKind::DaemonEnable => t.act_d_enable.into(),
+            ActionKind::DaemonDisable => t.act_d_disable.into(),
+            ActionKind::DaemonInstall => t.act_d_install.into(),
+            ActionKind::DaemonUninstall => t.act_d_uninstall.into(),
+            ActionKind::DesktopInstall => t.act_desk_install.into(),
+            ActionKind::DesktopUninstall => t.act_desk_uninstall.into(),
+            ActionKind::InstallPkg(pkg) => t.act_pkg_install.replace("{}", pkg),
         }
     }
 }
@@ -99,9 +107,22 @@ struct LoadResult {
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        // Charge DejaVu Sans + DejaVu Sans Mono comme polices principales
-        // (couvrent → · et tous les accents — la police par défaut d'egui en manque).
+        // Charge DejaVu (latin/grec/cyrillique) en base + Noto pour les autres scripts.
+        // Tout est best-effort : si une police manque, on saute.
         let mut fonts = egui::FontDefinitions::default();
+        let load = |fonts: &mut egui::FontDefinitions, key: &'static str, path: &str| {
+            if let Ok(bytes) = std::fs::read(path) {
+                fonts.font_data.insert(key.into(),
+                    egui::FontData::from_owned(bytes).into());
+                if let Some(v) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
+                    v.push(key.into());
+                }
+                if let Some(v) = fonts.families.get_mut(&egui::FontFamily::Monospace) {
+                    v.push(key.into());
+                }
+            }
+        };
+        // Base latine — placée AU DÉBUT (priorité)
         if let Ok(bytes) = std::fs::read("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf") {
             fonts.font_data.insert("dejavu_sans".into(),
                 egui::FontData::from_owned(bytes).into());
@@ -116,6 +137,13 @@ impl App {
                 v.insert(0, "dejavu_mono".into());
             }
         }
+        // Scripts additionnels — fallback à la fin
+        load(&mut fonts, "noto_cjk",        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc");
+        load(&mut fonts, "noto_arabic",     "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf");
+        load(&mut fonts, "noto_hebrew",     "/usr/share/fonts/truetype/noto/NotoSansHebrew-Regular.ttf");
+        load(&mut fonts, "noto_thai",       "/usr/share/fonts/truetype/noto/NotoSansThai-Regular.ttf");
+        load(&mut fonts, "noto_devanagari", "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf");
+        load(&mut fonts, "noto_sinhala",    "/usr/share/fonts/truetype/noto/NotoSansSinhala-Regular.ttf");
         cc.egui_ctx.set_fonts(fonts);
 
         // Style global : boutons un peu plus arrondis + couleurs sombres
@@ -135,6 +163,7 @@ impl App {
         let today = Local::now().date_naive();
         let from = prefs.from_date.unwrap_or(today - Duration::days(1));
         let to = prefs.to_date.unwrap_or(today);
+        let lang = prefs.lang.unwrap_or_else(Lang::from_system);
 
         let tracker_status = tracker::status();
         let mut app = Self {
@@ -142,7 +171,7 @@ impl App {
             last_loaded_dates: None,
             events: Vec::new(), segments: Vec::new(), boots: Vec::new(),
             px_per_hour: 80.0, pan_offset: 0.0, fit_pending: true,
-            status_msg: "Prêt — choisis une plage et clique « Charger » (ou Ctrl+R).".into(),
+            status_msg: lang.t().msg_ready.into(),
             loading: false, rx: None,
             tracker_enabled: tracker::is_enabled(),
             desktop_installed: desktop::is_installed(),
@@ -152,6 +181,7 @@ impl App {
             tracker_status,
             action_pending: None, action_rx: None,
             is_fullscreen: false, is_maximized: false,
+            lang,
         };
         app.start_load();
         app
@@ -174,11 +204,11 @@ impl App {
         let from = self.from_dt();
         let to = self.effective_to_dt();
         if from >= to {
-            self.status_msg = "Plage invalide ou entièrement dans le futur.".into();
+            self.status_msg = self.t().msg_invalid_range.into();
             return;
         }
         self.loading = true;
-        self.status_msg = "Chargement des événements…".into();
+        self.status_msg = self.t().msg_loading.into();
         self.last_loaded_dates = Some((self.from_date, self.to_date));
         let (tx, rx) = mpsc::channel::<LoadResult>();
         self.rx = Some(rx);
@@ -227,14 +257,20 @@ impl App {
         self.deps = tracker::Deps::check();
     }
     fn save_prefs(&self) {
-        Prefs { from_date: Some(self.from_date), to_date: Some(self.to_date) }.save();
+        Prefs {
+            from_date: Some(self.from_date),
+            to_date: Some(self.to_date),
+            lang: Some(self.lang),
+        }.save();
     }
 
     fn spawn_action(&mut self, action: ActionKind) {
+        let t = self.t();
         self.action_pending = Some(action);
-        self.status_msg = format!("{} en cours…", action.label());
+        self.status_msg = t.action_in_progress.replace("{}", &action.label(t));
         let (tx, rx) = mpsc::channel::<ActionResult>();
         self.action_rx = Some(rx);
+        let lang = self.lang;
         thread::spawn(move || {
             let res = match action {
                 ActionKind::DaemonStart       => tracker::start_daemon(),
@@ -248,9 +284,10 @@ impl App {
                 ActionKind::DesktopUninstall  => desktop::uninstall(),
                 ActionKind::InstallPkg(pkg)   => tracker::install_apt_package(pkg),
             };
+            let t = lang.t();
             let msg = match res {
-                Ok(()) => format!("✓ {}", action.label()),
-                Err(e) => format!("✗ {} : {}", action.label(), e),
+                Ok(()) => format!("✓ {}", action.label(t)),
+                Err(e) => format!("✗ {} : {}", action.label(t), e),
             };
             let _ = tx.send(ActionResult { msg });
         });
@@ -269,15 +306,16 @@ impl App {
         if h > 0.0 { (visible_w / h).max(0.001) } else { 0.001 }
     }
     fn do_export(&mut self) {
+        let t = self.t();
         if self.events.is_empty() {
-            self.status_msg = "Aucun événement à exporter — charge d'abord (Ctrl+R).".into();
+            self.status_msg = t.msg_export_empty.into();
             return;
         }
         let file = format!("session-events-{}_au_{}.csv", self.from_date, self.to_date);
         if let Some(p) = rfd::FileDialog::new().set_file_name(&file).add_filter("CSV", &["csv"]).save_file() {
             match csv_export::export_events(&p, &self.events) {
-                Ok(()) => self.status_msg = format!("CSV exporté : {}", p.display()),
-                Err(e) => self.status_msg = format!("Erreur export : {e}"),
+                Ok(()) => self.status_msg = t.msg_export_ok.replace("{}", &p.display().to_string()),
+                Err(e) => self.status_msg = t.msg_export_err.replace("{}", &e.to_string()),
             }
         }
     }
@@ -340,93 +378,88 @@ impl eframe::App for App {
 
 impl App {
     fn draw_top_panel(&mut self, ctx: &egui::Context) {
+        let t = self.t();
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
-            // Barre menus + indicateur daemon (en haut à droite avec point coloré)
             egui::menu::bar(ui, |ui| {
-                ui.menu_button("Fichier", |ui| {
-                    if ui.button("Charger maintenant (Ctrl+R)").clicked() { self.start_load(); ui.close_menu(); }
-                    if ui.button("Exporter en CSV (Ctrl+E)").clicked() { self.do_export(); ui.close_menu(); }
+                ui.menu_button(t.menu_file, |ui| {
+                    if ui.button(t.menu_load_now).clicked() { self.start_load(); ui.close_menu(); }
+                    if ui.button(t.menu_export_csv).clicked() { self.do_export(); ui.close_menu(); }
                     ui.separator();
-                    if ui.button("Quitter").clicked() { std::process::exit(0); }
+                    if ui.button(t.menu_quit).clicked() { std::process::exit(0); }
                 });
-                ui.menu_button("Vue", |ui| {
-                    if ui.button("Ajuster à la fenêtre (0)").clicked() {
+                ui.menu_button(t.menu_view, |ui| {
+                    if ui.button(t.menu_fit).clicked() {
                         self.fit_view(ctx.screen_rect().width());
                         ui.close_menu();
                     }
-                    if ui.button("Aller à maintenant").clicked() {
+                    if ui.button(t.menu_go_now).clicked() {
                         self.scroll_to_now(ctx.screen_rect().width());
                         ui.close_menu();
                     }
-                    let fs = if self.is_fullscreen { "Sortir du plein écran (F11)" } else { "Plein écran (F11)" };
+                    let fs = if self.is_fullscreen { t.menu_exit_fs } else { t.menu_fullscreen };
                     if ui.button(fs).clicked() {
                         self.is_fullscreen = !self.is_fullscreen;
                         ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.is_fullscreen));
                         ui.close_menu();
                     }
-                    let mx = if self.is_maximized { "Restaurer la fenêtre (Ctrl+M)" } else { "Maximiser la fenêtre (Ctrl+M)" };
+                    let mx = if self.is_maximized { t.menu_restore } else { t.menu_maximize };
                     if ui.button(mx).clicked() {
                         self.is_maximized = !self.is_maximized;
                         ctx.send_viewport_cmd(ViewportCommand::Maximized(self.is_maximized));
                         ui.close_menu();
                     }
                 });
-                ui.menu_button("Outils", |ui| { self.draw_outils_menu(ui); });
+                ui.menu_button(t.menu_tools, |ui| { self.draw_outils_menu(ui); });
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let (dot_color, txt) = match self.tracker_status {
+                    let (dot_color, txt_str) = match self.tracker_status {
                         TrackerStatus::InstalledRunning => {
-                            let suffix = if self.tracker_enabled { "" } else { " (manuel)" };
-                            (Color32::from_rgb(34,197,94), format!("daemon · ok{}", suffix))
+                            let suffix = if self.tracker_enabled { "" } else { t.daemon_manual };
+                            (Color32::from_rgb(34,197,94), format!("{}{}", t.daemon_active, suffix))
                         }
-                        TrackerStatus::InstalledStopped => (Color32::from_rgb(251,191,36), "daemon · arrêté".into()),
-                        TrackerStatus::NotInstalled => (Color32::from_rgb(239,68,68), "daemon · absent".into()),
+                        TrackerStatus::InstalledStopped => (Color32::from_rgb(251,191,36), t.daemon_stopped.into()),
+                        TrackerStatus::NotInstalled => (Color32::from_rgb(239,68,68), t.daemon_absent.into()),
                     };
-                    ui.label(RichText::new(txt).color(TEXT_DIM));
+                    ui.label(RichText::new(txt_str).color(TEXT_DIM));
                     let (rect, _) = ui.allocate_exact_size(Vec2::new(8.0, 8.0), egui::Sense::hover());
                     ui.painter().circle_filled(rect.center(), 4.0, dot_color);
                     ui.add_space(8.0);
                     if let Some(action) = self.action_pending {
                         ui.separator();
-                        ui.colored_label(ACCENT, format!("⏳ {}…", action.label()));
+                        ui.colored_label(ACCENT, format!("⏳ {}…", action.label(t)));
                     }
                 });
             });
 
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
-                ui.label("Du :");
+                ui.label(t.label_from);
                 ui.add(egui_extras::DatePickerButton::new(&mut self.from_date).id_salt("from"));
-                ui.label("au :");
+                ui.label(t.label_to);
                 ui.add(egui_extras::DatePickerButton::new(&mut self.to_date).id_salt("to"));
                 ui.separator();
-                if ui.button("⏮ Hier").clicked() {
-                    let t = Local::now().date_naive();
-                    self.from_date = t - Duration::days(1);
-                    self.to_date = t;
+                if ui.button(t.btn_yesterday).clicked() {
+                    let d = Local::now().date_naive();
+                    self.from_date = d - Duration::days(1); self.to_date = d;
                 }
-                if ui.button("7 jours").clicked() {
-                    let t = Local::now().date_naive();
-                    self.from_date = t - Duration::days(7);
-                    self.to_date = t;
+                if ui.button(t.btn_7days).clicked() {
+                    let d = Local::now().date_naive();
+                    self.from_date = d - Duration::days(7); self.to_date = d;
                 }
-                if ui.button("30 jours").clicked() {
-                    let t = Local::now().date_naive();
-                    self.from_date = t - Duration::days(30);
-                    self.to_date = t;
+                if ui.button(t.btn_30days).clicked() {
+                    let d = Local::now().date_naive();
+                    self.from_date = d - Duration::days(30); self.to_date = d;
                 }
-                if ui.button("1 an").clicked() {
-                    let t = Local::now().date_naive();
-                    self.from_date = t - Duration::days(365);
-                    self.to_date = t;
+                if ui.button(t.btn_1year).clicked() {
+                    let d = Local::now().date_naive();
+                    self.from_date = d - Duration::days(365); self.to_date = d;
                 }
                 ui.separator();
-                if ui.button("⤓ Ajuster").clicked() { self.fit_view(ctx.screen_rect().width()); }
-                if ui.button("➜ Maintenant").clicked() { self.scroll_to_now(ctx.screen_rect().width()); }
+                if ui.button(t.btn_fit).clicked() { self.fit_view(ctx.screen_rect().width()); }
+                if ui.button(t.btn_now).clicked() { self.scroll_to_now(ctx.screen_rect().width()); }
             });
             ui.add_space(2.0);
-            ui.label(RichText::new("Molette = zoom centré sur le pointeur · Clic-glisser = déplacer la timeline · F11 = plein écran")
-                .small().color(TEXT_DIM));
+            ui.label(RichText::new(t.hint_zoom_pan).small().color(TEXT_DIM));
             ui.add_space(2.0);
         });
     }
@@ -436,35 +469,36 @@ impl App {
             ui.horizontal(|ui| {
                 ui.label(&self.status_msg);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(format!("Zoom : {:.0} px/h", self.px_per_hour));
+                    ui.label(format!("Zoom: {:.0} px/h", self.px_per_hour));
                 });
             });
         });
     }
 
     fn draw_stats_panel(&mut self, ctx: &egui::Context) {
+        let t = self.t();
         egui::SidePanel::right("stats").exact_width(STATS_W).resizable(false).show(ctx, |ui| {
-            ui.heading("Statistiques");
+            ui.heading(t.stats_title);
             ui.separator();
 
             let from = self.from_dt();
             let to = self.to_dt();
             let eff = self.effective_to_dt();
             let total = (eff - from).max(Duration::zero());
-            ui.label(RichText::new("Période").strong());
-            ui.label(format!("Du {}", from.format("%Y-%m-%d %H:%M")));
-            ui.label(format!("au {}", to.format("%Y-%m-%d %H:%M")));
+            ui.label(RichText::new(t.stats_period).strong());
+            ui.label(t.stats_period_from.replace("{}", &from.format("%Y-%m-%d %H:%M").to_string()));
+            ui.label(t.stats_period_to.replace("{}", &to.format("%Y-%m-%d %H:%M").to_string()));
             if eff < to {
-                ui.label(RichText::new(format!("(arrêt à maintenant : {})", eff.format("%H:%M:%S")))
+                ui.label(RichText::new(t.stats_until_now.replace("{}", &eff.format("%H:%M:%S").to_string()))
                     .small().color(TEXT_DIM));
             }
-            ui.label(format!("Durée prise en compte : {}", fmt_duration(total)));
+            ui.label(t.stats_total_dur.replace("{}", &fmt_duration(total)));
             ui.add_space(8.0);
 
             let buckets = self.compute_bucket_durations();
             let total_secs = total.num_seconds().max(1) as f64;
 
-            ui.label(RichText::new("Durée par état").strong());
+            ui.label(RichText::new(t.stats_dur_per_state).strong());
             ui.add_space(2.0);
             for (label, dur, color) in &buckets {
                 if dur.num_seconds() == 0 { continue; }
@@ -481,15 +515,16 @@ impl App {
             let n_logins = self.events.iter().filter(|e| matches!(e.kind, EventKind::SessionOpen)).count();
             let n_locks = self.events.iter().filter(|e| matches!(e.kind, EventKind::SessionLock)).count();
             let n_sleeps = self.events.iter().filter(|e| matches!(e.kind, EventKind::ScreenSleep)).count();
-            ui.label(RichText::new("Compteurs").strong());
-            ui.label(format!("• Démarrages : {}", n_boots));
-            ui.label(format!("• Ouvertures de session : {}", n_logins));
-            ui.label(format!("• Verrouillages : {}", n_locks));
-            ui.label(format!("• Mises en veille écran : {}", n_sleeps));
+            ui.label(RichText::new(t.stats_counters).strong());
+            ui.label(t.stats_boots.replace("{}", &n_boots.to_string()));
+            ui.label(t.stats_logins.replace("{}", &n_logins.to_string()));
+            ui.label(t.stats_locks.replace("{}", &n_locks.to_string()));
+            ui.label(t.stats_screen_sleeps.replace("{}", &n_sleeps.to_string()));
         });
     }
 
     fn compute_bucket_durations(&self) -> Vec<(String, Duration, Color32)> {
+        let t = self.t();
         let mut map: HashMap<String, (Duration, Color32, u8)> = HashMap::new();
         let add = |label: String, dur: Duration, color: Color32, order: u8, map: &mut HashMap<String, (Duration, Color32, u8)>| {
             let entry = map.entry(label).or_insert((Duration::zero(), color, order));
@@ -498,14 +533,14 @@ impl App {
         for s in &self.segments {
             let d = s.end - s.start;
             match &s.state {
-                SegmentState::PowerOn         => add("Allumé".into(), d, s.state.color(), 0, &mut map),
-                SegmentState::PowerOff        => add("Éteint / reboot".into(), d, s.state.color(), 1, &mut map),
-                SegmentState::SessionOpen(u)  => add(format!("Session {}", u), d, s.state.color(), 2, &mut map),
-                SegmentState::SessionLocked(u)=> add(format!("Session {} (verrouillée)", u), d, s.state.color(), 3, &mut map),
-                SegmentState::SessionClosed   => add("Aucune session".into(), d, s.state.color(), 4, &mut map),
-                SegmentState::ScreenOn        => add("Écran actif".into(), d, s.state.color(), 5, &mut map),
-                SegmentState::ScreenOff       => add("Écran en veille".into(), d, s.state.color(), 6, &mut map),
-                SegmentState::Unknown         => add("Inconnu".into(), d, s.state.color(), 7, &mut map),
+                SegmentState::PowerOn         => add(t.state_on.into(), d, s.state.color(), 0, &mut map),
+                SegmentState::PowerOff        => add(t.state_off_reboot.into(), d, s.state.color(), 1, &mut map),
+                SegmentState::SessionOpen(u)  => add(format!("{} {}", t.state_session_word, u), d, s.state.color(), 2, &mut map),
+                SegmentState::SessionLocked(u)=> add(format!("{} {}{}", t.state_session_word, u, t.state_locked_suf), d, s.state.color(), 3, &mut map),
+                SegmentState::SessionClosed   => add(t.state_no_session.into(), d, s.state.color(), 4, &mut map),
+                SegmentState::ScreenOn        => add(t.state_screen_active.into(), d, s.state.color(), 5, &mut map),
+                SegmentState::ScreenOff       => add(t.state_screen_sleep.into(), d, s.state.color(), 6, &mut map),
+                SegmentState::Unknown         => add(t.state_unknown.into(), d, s.state.color(), 7, &mut map),
             }
         }
         let mut v: Vec<(String, Duration, Color32, u8)> =
@@ -516,64 +551,64 @@ impl App {
 
     // ===== Outils menu =====
     fn draw_outils_menu(&mut self, ui: &mut egui::Ui) {
+        let t = self.t();
         let busy = self.action_pending.is_some();
         let installed = !matches!(self.tracker_status, TrackerStatus::NotInstalled);
         let running = matches!(self.tracker_status, TrackerStatus::InstalledRunning);
 
-        ui.label(RichText::new("Daemon de suivi").strong().color(Color32::from_rgb(106,160,255)));
+        ui.label(RichText::new(t.tools_daemon).strong().color(Color32::from_rgb(106,160,255)));
         ui.separator();
         ui.indent("daemon-actions", |ui| {
             ui.add_enabled_ui(!busy, |ui| {
                 if !installed {
-                    if ui.button("Installer le daemon").clicked() {
+                    if ui.button(t.tools_install_d).clicked() {
                         self.spawn_action(ActionKind::DaemonInstall); ui.close_menu();
                     }
                 } else {
                     ui.add_enabled_ui(!running, |ui| {
-                        if ui.button("▶ Démarrer le daemon").clicked() { self.spawn_action(ActionKind::DaemonStart); ui.close_menu(); }
+                        if ui.button(t.tools_start_d).clicked() { self.spawn_action(ActionKind::DaemonStart); ui.close_menu(); }
                     });
                     ui.add_enabled_ui(running, |ui| {
-                        if ui.button("⏹ Arrêter le daemon").clicked() { self.spawn_action(ActionKind::DaemonStop); ui.close_menu(); }
+                        if ui.button(t.tools_stop_d).clicked() { self.spawn_action(ActionKind::DaemonStop); ui.close_menu(); }
                     });
-                    if ui.button("↻ Redémarrer le daemon").clicked() { self.spawn_action(ActionKind::DaemonRestart); ui.close_menu(); }
+                    if ui.button(t.tools_restart_d).clicked() { self.spawn_action(ActionKind::DaemonRestart); ui.close_menu(); }
                     ui.add_space(4.0);
                     let mut auto = self.tracker_enabled;
-                    if ui.checkbox(&mut auto, "Démarrer le daemon automatiquement").clicked() {
+                    if ui.checkbox(&mut auto, t.tools_autostart).clicked() {
                         self.spawn_action(if auto { ActionKind::DaemonEnable } else { ActionKind::DaemonDisable });
                         ui.close_menu();
                     }
                     ui.add_space(4.0);
-                    if ui.button("📜 Voir les logs du daemon").clicked() {
-                        self.daemon_logs = tracker::last_logs(100).unwrap_or_else(|e| format!("Erreur : {e}"));
+                    if ui.button(t.tools_view_logs).clicked() {
+                        self.daemon_logs = tracker::last_logs(100).unwrap_or_else(|e| format!("Error: {e}"));
                         self.show_logs_window = true;
                         ui.close_menu();
                     }
-                    if ui.button("🗑 Désinstaller le daemon").clicked() { self.spawn_action(ActionKind::DaemonUninstall); ui.close_menu(); }
+                    if ui.button(t.tools_uninstall_d).clicked() { self.spawn_action(ActionKind::DaemonUninstall); ui.close_menu(); }
                 }
             });
         });
 
         ui.add_space(8.0);
-        ui.label(RichText::new("Intégration au menu système").strong().color(Color32::from_rgb(106,160,255)));
+        ui.label(RichText::new(t.tools_desktop).strong().color(Color32::from_rgb(106,160,255)));
         ui.separator();
         ui.indent("desktop-actions", |ui| {
-            let status = if self.desktop_installed { "✓ inscrit dans Activités" } else { "✗ non inscrit" };
+            let status = if self.desktop_installed { t.tools_registered } else { t.tools_not_registered };
             let status_color = if self.desktop_installed { Color32::from_rgb(34,197,94) } else { Color32::from_rgb(251,191,36) };
             ui.colored_label(status_color, status);
             ui.add_enabled_ui(!busy, |ui| {
                 if !self.desktop_installed {
-                    if ui.button("Inscrire dans le menu système").clicked() { self.spawn_action(ActionKind::DesktopInstall); ui.close_menu(); }
+                    if ui.button(t.tools_register).clicked() { self.spawn_action(ActionKind::DesktopInstall); ui.close_menu(); }
                 } else {
-                    if ui.button("Retirer du menu système").clicked() { self.spawn_action(ActionKind::DesktopUninstall); ui.close_menu(); }
+                    if ui.button(t.tools_unregister).clicked() { self.spawn_action(ActionKind::DesktopUninstall); ui.close_menu(); }
                 }
             });
         });
 
         ui.add_space(8.0);
-        ui.label(RichText::new("Dépendances système").strong().color(Color32::from_rgb(106,160,255)));
+        ui.label(RichText::new(t.tools_deps).strong().color(Color32::from_rgb(106,160,255)));
         ui.separator();
         ui.indent("deps", |ui| {
-            // (nom, présent, optionnel, paquet apt si manquant)
             let deps: [(&str, bool, bool, Option<&'static str>); 4] = [
                 ("dbus-monitor",     self.deps.dbus_monitor, false, Some("dbus")),
                 ("systemd-cat",      self.deps.systemd_cat,  false, Some("systemd")),
@@ -586,12 +621,12 @@ impl App {
                     let color = if ok { Color32::from_rgb(34,197,94) }
                         else if optional { Color32::from_rgb(138,147,166) }
                         else { Color32::from_rgb(239,68,68) };
-                    let suffix = if optional { " (optionnel)" } else { "" };
+                    let suffix = if optional { t.tools_optional } else { "" };
                     ui.colored_label(color, format!("{} {}{}", mark, name, suffix));
                     if !ok && !optional {
                         if let Some(pkg) = pkg {
                             ui.add_enabled_ui(!busy, |ui| {
-                                if ui.button("📦 Installer").clicked() {
+                                if ui.button(t.tools_install_pkg).clicked() {
                                     self.spawn_action(ActionKind::InstallPkg(pkg));
                                     ui.close_menu();
                                 }
@@ -601,49 +636,72 @@ impl App {
                 });
             }
             ui.add_space(4.0);
-            if ui.button("↻ Re-vérifier").clicked() { self.deps = tracker::Deps::check(); }
+            if ui.button(t.tools_recheck).clicked() { self.deps = tracker::Deps::check(); }
+        });
+
+        ui.add_space(8.0);
+        ui.label(RichText::new(t.tools_lang).strong().color(Color32::from_rgb(106,160,255)));
+        ui.separator();
+        ui.indent("lang", |ui| {
+            for group in Lang::all_grouped() {
+                ui.label(RichText::new(group.label).small().color(TEXT_DIM));
+                for &lang in group.langs {
+                    let selected = lang == self.lang;
+                    let label = if lang.is_regional_approximation() {
+                        format!("{}  {}  ⚠", lang.flag(), lang.native_name())
+                    } else {
+                        format!("{}  {}", lang.flag(), lang.native_name())
+                    };
+                    if ui.selectable_label(selected, label).clicked() {
+                        self.lang = lang;
+                        self.save_prefs();
+                        ui.close_menu();
+                    }
+                }
+                ui.add_space(2.0);
+            }
+            ui.label(RichText::new(t.regional_warn).small().color(TEXT_DIM).italics());
         });
     }
 
     fn draw_install_dialog(&mut self, ctx: &egui::Context) {
         if !self.show_install_dialog { return; }
+        let t = self.t();
         let busy = self.action_pending.is_some();
-        egui::Window::new("Installer le daemon")
+        egui::Window::new(t.dlg_title)
             .collapsible(false).resizable(false)
             .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
             .show(ctx, |ui| {
-                ui.label("Le daemon screen-state-tracker n'est pas installé.");
-                ui.label("Il enregistre les événements écran, verrouillage et mise en veille");
-                ui.label("dans le journal système — la timeline sera plus précise pour le futur.");
+                ui.label(t.dlg_l1);
+                ui.label(t.dlg_l2);
                 ui.add_space(6.0);
                 if !self.deps.all_ok() {
-                    ui.colored_label(Color32::from_rgb(251,191,36),
-                        "⚠ Une dépendance manque. Voir le menu Outils.");
+                    ui.colored_label(Color32::from_rgb(251,191,36), t.dlg_dep_warn);
                     ui.add_space(4.0);
                 }
                 ui.horizontal(|ui| {
                     ui.add_enabled_ui(!busy, |ui| {
-                        if ui.button("Installer maintenant").clicked() {
+                        if ui.button(t.dlg_install_now).clicked() {
                             self.spawn_action(ActionKind::DaemonInstall);
                             self.show_install_dialog = false;
                         }
                     });
-                    if ui.button("Plus tard").clicked() { self.show_install_dialog = false; }
+                    if ui.button(t.dlg_later).clicked() { self.show_install_dialog = false; }
                 });
             });
     }
 
     fn draw_logs_window(&mut self, ctx: &egui::Context) {
         if !self.show_logs_window { return; }
+        let t = self.t();
         let mut open = true;
-        egui::Window::new("Logs du daemon")
+        egui::Window::new(t.logs_title)
             .open(&mut open).default_size(Vec2::new(700.0, 400.0)).resizable(true)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    if ui.button("↻ Rafraîchir").clicked() {
-                        self.daemon_logs = tracker::last_logs(200).unwrap_or_else(|e| format!("Erreur : {e}"));
+                    if ui.button(t.logs_refresh).clicked() {
+                        self.daemon_logs = tracker::last_logs(200).unwrap_or_else(|e| format!("Error: {e}"));
                     }
-                    ui.label("(100–200 dernières lignes)");
                 });
                 ui.separator();
                 egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
@@ -780,10 +838,11 @@ impl App {
         }
 
         // ===== Pistes =====
+        let t = self.t();
         let tracks = [
-            (Track::Power, "Alimentation", "PC on / off"),
-            (Track::Session, "Session", "user / verrouillée"),
-            (Track::Screen, "Écran", "actif / veille"),
+            (Track::Power, t.track_power_label, t.track_power_sub),
+            (Track::Session, t.track_session_label, t.track_session_sub),
+            (Track::Screen, t.track_screen_label, t.track_screen_sub),
         ];
         let track_y_start = axis_line_y + 24.0;
         let hover_pos = response.hover_pos();
@@ -836,7 +895,7 @@ impl App {
                         _ => Color32::from_rgba_unmultiplied(0,0,0,200),
                     };
                     clipped.text(r.center(), Align2::CENTER_CENTER,
-                        seg.state.label(), FontId::proportional(11.0), txt_color);
+                        seg.state.label(t), FontId::proportional(11.0), txt_color);
                 }
 
                 if let Some(p) = hover_pos {
@@ -854,7 +913,7 @@ impl App {
                 clipped.line_segment(
                     [Pos2::new(x, marker_y + 12.0), Pos2::new(x, y)],
                     Stroke::new(1.0, TEXT_DIM));
-                let label = format!("{} · {}", ev.timestamp.format("%H:%M:%S"), ev.kind.label());
+                let label = format!("{} · {}", ev.timestamp.format("%H:%M:%S"), ev.kind.label(t));
                 let galley = clipped.layout_no_wrap(label, FontId::proportional(10.0), TEXT);
                 let pad = Vec2::new(4.0, 2.0);
                 let pill = Rect::from_min_size(
@@ -878,7 +937,7 @@ impl App {
                 if veil.width() > 0.0 {
                     painter.rect_filled(veil, 0.0, Color32::from_rgba_unmultiplied(0, 0, 0, 110));
                     if veil.width() > 60.0 {
-                        painter.text(veil.center(), Align2::CENTER_CENTER, "futur — pas encore arrivé",
+                        painter.text(veil.center(), Align2::CENTER_CENTER, t.veil_future,
                             FontId::proportional(11.0), TEXT_DIM);
                     }
                 }
@@ -894,7 +953,7 @@ impl App {
                     [Pos2::new(nx, axis_line_y), Pos2::new(nx, rect.bottom())],
                     Stroke::new(2.0, ACCENT));
                 painter.text(Pos2::new(nx + 4.0, axis_line_y + 4.0), Align2::LEFT_TOP,
-                    "maintenant", FontId::proportional(10.0), ACCENT);
+                    t.now_label, FontId::proportional(10.0), ACCENT);
             }
         }
 
@@ -903,9 +962,9 @@ impl App {
             egui::show_tooltip_at_pointer(ui.ctx(),
                 egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("seg-tip-layer")),
                 egui::Id::new("seg-tip"), |ui| {
-                    ui.label(RichText::new(state.label()).strong());
+                    ui.label(RichText::new(state.label(t)).strong());
                     ui.label(format!("{} → {}", s.format("%d/%m %H:%M:%S"), e.format("%d/%m %H:%M:%S")));
-                    ui.label(format!("Durée : {}", fmt_duration(dur)));
+                    ui.label(t.tooltip_duration.replace("{}", &fmt_duration(dur)));
                 });
         }
     }

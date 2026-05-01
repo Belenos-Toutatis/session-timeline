@@ -1,6 +1,8 @@
 # Session Timeline
 
-> 🇫🇷 **Français** · 🇬🇧 [English](README.md)
+> 🇫🇷 **Français** · 🇬🇧 [English](README.md) · 🇪🇸 [Español](README.es.md) · 🇩🇪 [Deutsch](README.de.md)
+>
+> L'application est disponible en **30 langues** (voir Outils → Langue).
 
 **Voyez, en un coup d'œil, à quels moments votre ordinateur a réellement été utilisé.**
 
@@ -27,6 +29,7 @@ Les données proviennent de `journalctl` (pas de télémétrie, pas de réseau �
 - **Daemon compagnon optionnel** pour capter en plus les verrouillages d'écran et mises en veille
 - **Export CSV** de tous les événements
 - **Intégration native à GNOME** : apparaît dans le menu Activités, aucun terminal nécessaire
+- **Interface multilingue** : 30 langues avec sélecteur drapeau (Outils → Langue)
 
 ## Installation
 

@@ -1,3 +1,4 @@
+use crate::i18n::Lang;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -6,6 +7,7 @@ use std::path::PathBuf;
 pub struct Prefs {
     pub from_date: Option<NaiveDate>,
     pub to_date: Option<NaiveDate>,
+    pub lang: Option<Lang>,
 }
 
 fn config_dir() -> PathBuf {

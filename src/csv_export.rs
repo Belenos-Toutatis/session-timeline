@@ -17,7 +17,7 @@ pub fn export_events(path: &Path, events: &[Event]) -> Result<()> {
             ts.as_str(),
             date.as_str(),
             heure.as_str(),
-            e.kind.label(),
+            e.kind.label_en(),
             e.source.label(),
             e.user.as_deref().unwrap_or(""),
             e.session_id.as_deref().unwrap_or(""),
