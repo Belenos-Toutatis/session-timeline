@@ -1,0 +1,8 @@
+/target/
+/AppDir/
+/tools/
+/dist/*.deb
+/dist/*.AppImage
+**/*.rs.bk
+*.swp
+.DS_Store

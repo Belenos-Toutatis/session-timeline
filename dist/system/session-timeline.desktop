@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Session Timeline
+GenericName=Historique d'utilisation
+Comment=Visualisation de l'historique d'utilisation du système
+Exec=session-timeline
+Icon=session-timeline
+Categories=System;Utility;Monitor;
+Terminal=false
+StartupNotify=true
+StartupWMClass=session-timeline
+Keywords=session;timeline;history;monitor;journalctl;

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1f2b"/>
+      <stop offset="1" stop-color="#0f1115"/>
+    </linearGradient>
+    <linearGradient id="g_green" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2dd56b"/>
+      <stop offset="1" stop-color="#1aa752"/>
+    </linearGradient>
+    <linearGradient id="g_yellow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#d99007"/>
+    </linearGradient>
+    <linearGradient id="g_purple" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fc6f5"/>
+      <stop offset="1" stop-color="#8462ec"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Fond arrondi sombre -->
+  <rect x="0" y="0" width="256" height="256" rx="40" ry="40" fill="url(#bg)"/>
+  <rect x="0" y="0" width="256" height="256" rx="40" ry="40" fill="none"
+        stroke="#2a2f3a" stroke-width="2"/>
+
+  <!-- Trois pistes : segment plein, segment vide, segment plein -->
+  <!-- Piste 1 : Alimentation (vert) -->
+  <rect x="36" y="62"  width="120" height="22" rx="4" fill="url(#g_green)"/>
+  <rect x="160" y="62" width="14"  height="22" rx="4" fill="#ef4444"/>
+  <rect x="178" y="62" width="42"  height="22" rx="4" fill="url(#g_green)"/>
+
+  <!-- Piste 2 : Session (jaune/vert) -->
+  <rect x="36" y="108" width="60"  height="22" rx="4" fill="url(#g_green)"/>
+  <rect x="100" y="108" width="40" height="22" rx="4" fill="url(#g_yellow)"/>
+  <rect x="144" y="108" width="76" height="22" rx="4" fill="url(#g_green)"/>
+
+  <!-- Piste 3 : Écran (bleu/violet) -->
+  <rect x="36" y="154" width="48"  height="22" rx="4" fill="#38bdf8"/>
+  <rect x="88" y="154" width="60"  height="22" rx="4" fill="url(#g_purple)"/>
+  <rect x="152" y="154" width="68" height="22" rx="4" fill="#38bdf8"/>
+
+  <!-- Curseur "maintenant" -->
+  <rect x="186" y="48" width="3" height="146" fill="#6aa0ff"/>
+  <circle cx="187.5" cy="48" r="5" fill="#6aa0ff"/>
+
+  <!-- Petits repères horaires en bas -->
+  <g fill="#42475a">
+    <rect x="36" y="200" width="184" height="2" rx="1"/>
+    <rect x="36" y="204" width="2" height="6" rx="1"/>
+    <rect x="82" y="204" width="2" height="6" rx="1"/>
+    <rect x="128" y="204" width="2" height="6" rx="1"/>
+    <rect x="174" y="204" width="2" height="6" rx="1"/>
+    <rect x="220" y="204" width="2" height="6" rx="1"/>
+  </g>
+</svg>
