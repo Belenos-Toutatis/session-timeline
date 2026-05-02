@@ -33,17 +33,29 @@ The data comes from `journalctl` (no telemetry, no network — everything stays 
 
 ## Installation
 
-### Option 1 — `.deb` package (Ubuntu / Debian / Mint / PopOS)
+### Option 1 — APT repository (Ubuntu 22.04+ / Debian 12+) — recommended
+
+Get the package and **automatic updates** by adding the project's APT repository:
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://belenos-toutatis.github.io/session-timeline/pubkey.asc \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/session-timeline.gpg
+echo "deb [signed-by=/etc/apt/keyrings/session-timeline.gpg] https://belenos-toutatis.github.io/session-timeline stable main" \
+  | sudo tee /etc/apt/sources.list.d/session-timeline.list
+sudo apt update
+sudo apt install session-timeline
+```
+
+### Option 2 — standalone `.deb` package
 
 Download `session-timeline_<version>_amd64.deb` from [Releases](../../releases), then:
 
 ```bash
-sudo apt install ./session-timeline_0.1.0-1_amd64.deb
+sudo apt install ./session-timeline_<version>_amd64.deb
 ```
 
-Or just double-click the `.deb` from your file manager — GNOME Software will handle the install.
-
-The app appears directly in the **Activities** menu. To uninstall: `sudo apt remove session-timeline` (or via GNOME Software).
+Or double-click the `.deb` from your file manager — GNOME Software will handle the install. To uninstall: `sudo apt remove session-timeline`.
 
 ### Option 2 — AppImage (any Linux distribution)
 
@@ -89,7 +101,7 @@ The daemon starts automatically with each session opening, and can be uninstalle
 Pre-installed by default on Ubuntu/GNOME (the `.deb` installs them automatically if missing):
 - `dbus-monitor`, `systemd-cat`, `journalctl` — required by the optional daemon
 - `zenity` — for the graphical uninstall dialog
-- `policykit-1` — for actions requiring elevated privileges
+- `pkexec` (or `policykit-1` on older distros) — for actions requiring elevated privileges
 - `fonts-dejavu-core` — display font
 
 Optional:

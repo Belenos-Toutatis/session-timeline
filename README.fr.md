@@ -33,17 +33,29 @@ Les données proviennent de `journalctl` (pas de télémétrie, pas de réseau �
 
 ## Installation
 
-### Option 1 — Paquet `.deb` (Ubuntu / Debian / Mint / PopOS)
+### Option 1 — Dépôt APT (Ubuntu 22.04+ / Debian 12+) — recommandé
+
+Récupérez le paquet et les **mises à jour automatiques** en ajoutant le dépôt APT du projet :
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://belenos-toutatis.github.io/session-timeline/pubkey.asc \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/session-timeline.gpg
+echo "deb [signed-by=/etc/apt/keyrings/session-timeline.gpg] https://belenos-toutatis.github.io/session-timeline stable main" \
+  | sudo tee /etc/apt/sources.list.d/session-timeline.list
+sudo apt update
+sudo apt install session-timeline
+```
+
+### Option 2 — Paquet `.deb` autonome
 
 Téléchargez `session-timeline_<version>_amd64.deb` depuis les [Releases](../../releases), puis :
 
 ```bash
-sudo apt install ./session-timeline_0.1.0-1_amd64.deb
+sudo apt install ./session-timeline_<version>_amd64.deb
 ```
 
-Ou double-cliquez sur le `.deb` depuis votre navigateur de fichiers — le centre de logiciels GNOME prend la suite.
-
-L'application apparaît directement dans le menu **Activités**. Désinstallation : `sudo apt remove session-timeline` (ou via le centre de logiciels).
+Ou double-cliquez sur le `.deb` depuis votre navigateur de fichiers — le centre de logiciels GNOME prend la suite. Désinstallation : `sudo apt remove session-timeline`.
 
 ### Option 2 — AppImage (toutes distros Linux)
 
@@ -89,7 +101,7 @@ Le daemon démarre automatiquement à chaque ouverture de session. Désinstallab
 Pré-installées par défaut sur Ubuntu/GNOME (le `.deb` les installe automatiquement si manquantes) :
 - `dbus-monitor`, `systemd-cat`, `journalctl` — pour le daemon optionnel
 - `zenity` — pour le dialogue de désinstallation graphique
-- `policykit-1` — pour les actions nécessitant une élévation de privilèges
+- `pkexec` (ou `policykit-1` sur d'anciennes distributions) — pour les actions nécessitant une élévation de privilèges
 - `fonts-dejavu-core` — police d'affichage
 
 Optionnel :

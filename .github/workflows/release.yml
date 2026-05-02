@@ -1,0 +1,164 @@
+name: Release & APT repo
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-22.04
+    env:
+      REPO_DIR: public
+      APT_ORIGIN: Belenos-Toutatis
+      APT_LABEL: Session Timeline
+      APT_SUITE: stable
+      APT_COMPONENT: main
+      APT_ARCH: amd64
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install system build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-3-dev pkg-config libssl-dev \
+            dpkg-dev apt-utils gnupg
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-deb
+        run: cargo install cargo-deb --locked
+
+      - name: Build .deb
+        run: cargo deb
+
+      - name: Locate built .deb
+        id: deb
+        run: |
+          DEB=$(ls -1t target/debian/*.deb | head -n1)
+          echo "path=$DEB" >> "$GITHUB_OUTPUT"
+          echo "name=$(basename "$DEB")" >> "$GITHUB_OUTPUT"
+
+      - name: Import GPG signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+          KEYID=$(gpg --list-secret-keys --keyid-format LONG \
+                  | awk '/^sec/ {split($2,a,"/"); print a[2]; exit}')
+          echo "GPG_KEYID=$KEYID" >> "$GITHUB_ENV"
+          # Warm up the agent so subsequent signs don't prompt
+          echo "warmup" | gpg --batch --pinentry-mode loopback \
+            --passphrase "$GPG_PASSPHRASE" --local-user "$KEYID" \
+            --clearsign > /dev/null
+
+      - name: Prepare gh-pages working copy
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          rm -rf "$REPO_DIR"
+          mkdir "$REPO_DIR"
+          cd "$REPO_DIR"
+          git init -q -b gh-pages
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git remote add origin "$REMOTE"
+          if git ls-remote --heads origin gh-pages | grep -q 'refs/heads/gh-pages'; then
+            git fetch --depth=1 origin gh-pages
+            git reset --hard origin/gh-pages
+          fi
+
+      - name: Build APT repository tree
+        run: |
+          POOL="$REPO_DIR/pool/main/s/session-timeline"
+          DIST="$REPO_DIR/dists/$APT_SUITE"
+          BIN="$DIST/$APT_COMPONENT/binary-$APT_ARCH"
+
+          mkdir -p "$POOL" "$BIN"
+          cp "${{ steps.deb.outputs.path }}" "$POOL/"
+
+          (
+            cd "$REPO_DIR"
+            dpkg-scanpackages --arch "$APT_ARCH" pool/ > "dists/$APT_SUITE/$APT_COMPONENT/binary-$APT_ARCH/Packages"
+            gzip -kf "dists/$APT_SUITE/$APT_COMPONENT/binary-$APT_ARCH/Packages"
+          )
+
+          (
+            cd "$DIST"
+            cat > Release <<EOF
+          Origin: $APT_ORIGIN
+          Label: $APT_LABEL
+          Suite: $APT_SUITE
+          Codename: $APT_SUITE
+          Architectures: $APT_ARCH
+          Components: $APT_COMPONENT
+          Description: Session Timeline APT repository
+          Date: $(date -Ru)
+          EOF
+            apt-ftparchive release . >> Release
+          )
+
+      - name: Sign Release
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          DIST="$REPO_DIR/dists/$APT_SUITE"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+            --local-user "$GPG_KEYID" -abs -o "$DIST/Release.gpg" "$DIST/Release"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+            --local-user "$GPG_KEYID" --clearsign -o "$DIST/InRelease" "$DIST/Release"
+
+      - name: Export public key & landing page
+        run: |
+          gpg --armor --export "$GPG_KEYID" > "$REPO_DIR/pubkey.asc"
+          PAGES_HOST=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]').github.io
+          REPO_NAME="${{ github.event.repository.name }}"
+          BASE="https://${PAGES_HOST}/${REPO_NAME}"
+          cat > "$REPO_DIR/index.html" <<HTML
+          <!doctype html>
+          <html lang="en"><head><meta charset="utf-8">
+          <title>Session Timeline — APT repository</title>
+          <style>body{font-family:system-ui,sans-serif;max-width:760px;margin:3em auto;padding:0 1em;line-height:1.55;color:#222}pre{background:#f4f4f4;padding:1em;overflow-x:auto;border-radius:6px;font-size:.9em}code{background:#f4f4f4;padding:.1em .35em;border-radius:3px}h1{margin-bottom:.2em}</style>
+          </head><body>
+          <h1>Session Timeline</h1>
+          <p>APT repository for Ubuntu 22.04+ / Debian 12+.</p>
+          <h2>Install</h2>
+          <pre>sudo install -d -m 0755 /etc/apt/keyrings
+          curl -fsSL ${BASE}/pubkey.asc | sudo gpg --dearmor -o /etc/apt/keyrings/session-timeline.gpg
+          echo "deb [signed-by=/etc/apt/keyrings/session-timeline.gpg] ${BASE} ${APT_SUITE} ${APT_COMPONENT}" | sudo tee /etc/apt/sources.list.d/session-timeline.list
+          sudo apt update
+          sudo apt install session-timeline</pre>
+          <p>Source: <a href="https://github.com/${{ github.repository }}">github.com/${{ github.repository }}</a></p>
+          </body></html>
+          HTML
+
+      - name: Commit & push gh-pages
+        run: |
+          cd "$REPO_DIR"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+          else
+            git commit -m "Publish ${{ github.ref_name }}"
+            git push origin HEAD:gh-pages
+          fi
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.deb.outputs.path }}
+          generate_release_notes: true

@@ -6,6 +6,8 @@ description = "Interactive timeline showing when your Linux/GNOME computer was u
 authors = ["Emmanuel Wenner"]
 license = "MIT"
 readme = "README.md"
+homepage = "https://github.com/Belenos-Toutatis/session-timeline"
+repository = "https://github.com/Belenos-Toutatis/session-timeline"
 keywords = ["timeline", "session", "journalctl", "gnome", "monitoring"]
 categories = ["visualization", "command-line-utilities"]
 default-run = "session-timeline"
@@ -43,12 +45,13 @@ Friday?' or 'how long was my PC actually used this week?'. Data comes from journ
 sleep events."""
 section = "utils"
 priority = "optional"
-depends = "$auto, dbus, fonts-dejavu-core, libgtk-3-0, policykit-1, zenity"
+depends = "$auto, dbus, fonts-dejavu-core, libgtk-3-0, pkexec | policykit-1, zenity"
 maintainer-scripts = "dist/system/"
 assets = [
     ["target/release/session-timeline", "usr/bin/", "755"],
     ["assets/session-timeline.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
     ["dist/system/session-timeline.desktop", "usr/share/applications/", "644"],
+    ["dist/system/io.github.Belenos_Toutatis.SessionTimeline.metainfo.xml", "usr/share/metainfo/", "644"],
     ["README.md", "usr/share/doc/session-timeline/README.md", "644"],
     ["LICENSE", "usr/share/doc/session-timeline/LICENSE", "644"],
 ]

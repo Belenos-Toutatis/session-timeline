@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.Belenos_Toutatis.SessionTimeline</id>
+
+  <name>Session Timeline</name>
+  <summary>See when your computer was actually used</summary>
+  <summary xml:lang="fr">Voyez quand votre ordinateur a été réellement utilisé</summary>
+  <summary xml:lang="es">Vea cuándo se utilizó realmente su computadora</summary>
+  <summary xml:lang="de">Sehen Sie, wann Ihr Computer tatsächlich verwendet wurde</summary>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <developer id="io.github.belenos_toutatis">
+    <name>Emmanuel Wenner</name>
+  </developer>
+
+  <description>
+    <p>
+      Session Timeline displays the recent history of your Linux/GNOME computer
+      on an interactive horizontal timeline: when it was powered on, when user
+      sessions were open, and when the screen was active or asleep.
+    </p>
+    <p>
+      Useful for answering questions like &quot;at what time did I lock my computer
+      last Friday?&quot; or &quot;how long was my PC actually used this week?&quot;.
+      Data comes from journalctl — no telemetry, no network. An optional DBus
+      daemon adds fine-grained screen lock and sleep events.
+    </p>
+    <p xml:lang="fr">
+      Session Timeline affiche l'historique récent de votre ordinateur Linux/GNOME
+      sur une chronologie horizontale interactive : quand il a été allumé, quand
+      des sessions utilisateur étaient ouvertes, et quand l'écran était actif ou
+      en veille.
+    </p>
+    <p xml:lang="fr">
+      Pratique pour répondre à des questions comme « à quelle heure ai-je verrouillé
+      mon ordinateur vendredi dernier ? » ou « combien de temps mon PC a-t-il été
+      réellement utilisé cette semaine ? ». Les données viennent de journalctl —
+      aucune télémétrie, aucun réseau.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">session-timeline.desktop</launchable>
+
+  <url type="homepage">https://github.com/Belenos-Toutatis/session-timeline</url>
+  <url type="bugtracker">https://github.com/Belenos-Toutatis/session-timeline/issues</url>
+  <url type="vcs-browser">https://github.com/Belenos-Toutatis/session-timeline</url>
+
+  <categories>
+    <category>System</category>
+    <category>Utility</category>
+    <category>Monitor</category>
+  </categories>
+
+  <keywords>
+    <keyword>session</keyword>
+    <keyword>timeline</keyword>
+    <keyword>history</keyword>
+    <keyword>monitor</keyword>
+    <keyword>journalctl</keyword>
+  </keywords>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.2.1" date="2026-05-01">
+      <description>
+        <p>Language picker as ComboBox dialog; add Basque (eu) and Quebecois (qc).</p>
+      </description>
+    </release>
+    <release version="0.2.0" date="2026-05-01">
+      <description>
+        <p>Full i18n with 30 languages; bilingual READMEs (EN/FR/ES/DE).</p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-05-01">
+      <description>
+        <p>Initial release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -89,7 +89,7 @@ Der Daemon startet automatisch mit jeder Sitzungseröffnung.
 Standardmäßig auf Ubuntu/GNOME vorinstalliert (das `.deb` installiert sie automatisch falls fehlend):
 - `dbus-monitor`, `systemd-cat`, `journalctl` — für den optionalen Daemon
 - `zenity` — für den grafischen Deinstallationsdialog
-- `policykit-1` — für Aktionen, die erhöhte Berechtigungen erfordern
+- `pkexec` (oder `policykit-1` auf älteren Distributionen) — für Aktionen, die erhöhte Berechtigungen erfordern
 - `fonts-dejavu-core` — Anzeigeschriftart
 
 Optional:
