@@ -41,7 +41,7 @@ Récupérez le paquet et les **mises à jour automatiques** en ajoutant le dép�
 sudo install -d -m 0755 /etc/apt/keyrings
 curl -fsSL https://belenos-toutatis.github.io/session-timeline/pubkey.asc \
   | sudo gpg --dearmor -o /etc/apt/keyrings/session-timeline.gpg
-echo "deb [signed-by=/etc/apt/keyrings/session-timeline.gpg] https://belenos-toutatis.github.io/session-timeline stable main" \
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/session-timeline.gpg] https://belenos-toutatis.github.io/session-timeline stable main" \
   | sudo tee /etc/apt/sources.list.d/session-timeline.list
 sudo apt update
 sudo apt install session-timeline
