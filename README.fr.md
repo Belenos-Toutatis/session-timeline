@@ -17,7 +17,7 @@ Pratique pour répondre à des questions comme :
 Les données proviennent de `journalctl` (pas de télémétrie, pas de réseau — tout reste sur votre machine).
 
 <p align="center">
-  <img src="assets/session-timeline.svg" alt="Icône Session Timeline" width="120">
+  <img src="assets/screenshot.png" alt="Session Timeline — frise interactive montrant l'alimentation, les sessions et l'écran sur le dernier mois">
 </p>
 
 ## Fonctionnalités

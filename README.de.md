@@ -17,7 +17,7 @@ Praktisch zur Beantwortung von Fragen wie:
 Die Daten stammen aus `journalctl` (keine Telemetrie, kein Netzwerk — alles bleibt auf Ihrem Rechner).
 
 <p align="center">
-  <img src="assets/session-timeline.svg" alt="Session Timeline Symbol" width="120">
+  <img src="assets/screenshot.png" alt="Session Timeline — interaktive Zeitleiste mit Stromversorgung, Sitzungen und Bildschirm über den letzten Monat">
 </p>
 
 ## Funktionen

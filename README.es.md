@@ -17,7 +17,7 @@ Session Timeline muestra el historial reciente de su ordenador Linux/GNOME en un
 Los datos provienen de `journalctl` (sin telemetría, sin red — todo permanece en su máquina).
 
 <p align="center">
-  <img src="assets/session-timeline.svg" alt="Icono Session Timeline" width="120">
+  <img src="assets/screenshot.png" alt="Session Timeline — línea de tiempo interactiva que muestra alimentación, sesiones y pantalla durante el último mes">
 </p>
 
 ## Funcionalidades
