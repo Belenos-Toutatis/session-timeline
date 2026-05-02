@@ -1,0 +1,44 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: Belenos-Toutatis
+Label: Session Timeline
+Suite: stable
+Codename: stable
+Architectures: amd64
+Components: main
+Description: Session Timeline APT repository
+Date: Sat, 02 May 2026 15:44:56 +0000
+Date: Sat, 02 May 2026 15:44:56 +0000
+MD5Sum:
+ 91d27233e446cde2fdb47aae2cd4cbd5              239 Release
+ 3d44f34598ef42e705e2f24ba441e4e6             1214 main/binary-amd64/Packages
+ 212f47a6ccc35f53d949791c2d96315f              772 main/binary-amd64/Packages.gz
+SHA1:
+ 5a4405dd1a41dac58ac70257c42f065ade7ec9fc              239 Release
+ f33500bfe92fef215a641c4a2801e8eb55c83bc8             1214 main/binary-amd64/Packages
+ d874ecc4893ac2e2d543ebbeeafa4c9464e0734a              772 main/binary-amd64/Packages.gz
+SHA256:
+ cea332671a397eef11dfe79e96f1be4e8904b39acd362011222a9e9d769995f3              239 Release
+ 8e43ead974a316b17937c1922a6cfbb776784cbd36e80f99e7e5785256031049             1214 main/binary-amd64/Packages
+ 0d95cc9531801b48360a661ccdb95dc58da0ee9d45fd24280390d494f1d2c983              772 main/binary-amd64/Packages.gz
+SHA512:
+ 81678e385e4d69898ab2e659140e47002f4756473193237b2f3c80dd9465559de329bb8da6873a9283c3c8b3dee08dc5854625758d97a24b478b5a59107f66be              239 Release
+ 1291e3b2bc6b802dbe73aefb1501f7b5e96290ac10382e960768c240ad8267bc7c485f9910946e8e10d2816345104fffb116f7c3fc86593819a54df68c58a5bd             1214 main/binary-amd64/Packages
+ c87155b95fc8bd251cb9673734ba9638827c7ba3b76c8812b9d252f9f7df4b1f85b855c45430b50976d02fd4f1901cb308f0b67b0c99e105bd68b8d8e602a94b              772 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEETRiRmO8SF4z+GfU5JriC4uf0qHIFAmn2G/gACgkQJriC4uf0
+qHLbqw/9HrQ32DkwtRrObZ0IhkcJHlQE+FvvqyC0ZYwxzV1GsSVkvPmD0Vg3q0o0
+EbKg9YZ40UT2ahJrdsJkHeWk8W2fVw9vCthNvKaxAjE3BkMBwUpEheUPSixlf8BM
+mCd5MxmVb3X4P7f9Xzjf7Uxi+3G5crf59douqqj46DhOBmT5OrNZICjMZwO63XiW
+eYCB4G95+ok0AVoM/lIPGi/2ElnTWuMKizMdQtctd0clccphJRuIS+uPGxHfuJQC
+LROPv7ughTo3iN7pZKIWBoLXfZHqk1IyUWhB6Ysw5Pd1Kvg3mnu1JGepP6vBsUCm
+hYD/cNcRqAj89LIYo8xzY6O1FWNQNtkk/M2RoCvEW7cB2bZ/Pw3NoICZ+rLrNZ+d
+fIDFfv2Bdud0eox409NyIp+uPh8PLEnaoEGeB0Y3GtzF5NEjN1QWaNGZqJic6EMx
+QGwdHzL5BUinBfhzizHZrBD79SROnjw8qK257smGBOlxmbHanclNed0BtjjpMzq7
+PxAD8C0bUAPn2WJh+TeCpuifaQ4UHsAIXrH77Atm3u+M7Cy/Jw0d5hEhJJXH+SgC
+OG8O6mtpagXXa/CMUwoDbgpo/Grza/p6q/9eywFerkw6odamYomFPZNkemMt3ltw
+xRHG3yFWmGkq8ElTTtmkyfOr97NFqQH0CfIDAc+9sZ/N0Vg/bGg=
+=loYr
+-----END PGP SIGNATURE-----

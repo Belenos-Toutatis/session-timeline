@@ -1,0 +1,24 @@
+Package: session-timeline
+Version: 0.2.2-1
+Architecture: amd64
+Maintainer: Emmanuel Wenner
+Installed-Size: 11492
+Depends: dbus, fonts-dejavu-core, libc6 (>= 2.35), libgtk-3-0, pkexec | policykit-1, zenity
+Filename: pool/main/s/session-timeline/session-timeline_0.2.2-1_amd64.deb
+Size: 3333208
+MD5sum: 05b1703850edfaf2dd563d15c7f33c83
+SHA1: 647175e2ec4d639580ca394117de748ebc85f51c
+SHA256: 0c9b5db2fea6eb683eeb3eecf9e2c28ddedcf93a03b5ade27f504de47d2d97b6
+Section: utils
+Priority: optional
+Homepage: https://github.com/Belenos-Toutatis/session-timeline
+Description: Interactive timeline showing when your Linux/GNOME computer was used: power,
+ sessions, and screen state.
+ See, at a glance, when your computer has actually been used. Session Timeline
+ displays the recent history of your Linux/GNOME computer on an interactive
+ horizontal timeline: when it was powered on, when user sessions were open, and
+ when the screen was active or asleep. Useful for answering questions like 'at
+ what time did I lock my computer last Friday?' or 'how long was my PC actually
+ used this week?'. Data comes from journalctl — no telemetry, no network. An
+ optional DBus daemon adds fine-grained screen lock and sleep events.
+
