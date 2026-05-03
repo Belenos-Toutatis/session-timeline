@@ -312,22 +312,37 @@ pub fn fetch_tracker_events(from: DateTime<Local>, to: DateTime<Local>) -> Resul
 /// Permet de connaître l'utilisateur déjà loggué au début de la fenêtre, même s'il n'y a aucun
 /// événement de session dans la fenêtre elle-même.
 pub fn find_open_sessions_at(at: DateTime<Local>) -> HashMap<String, String> {
-    // Tout reboot/shutdown vide la table : remonter au-delà de ~90 jours est
-    // inutile en pratique et empêche un journal volumineux de saturer la RAM.
+    // journalctl émet oldest-first ; un buffer plafonné jetterait justement
+    // les événements de fermeture les plus récents (Removed session, logged
+    // out, system is rebooting), laissant des sessions fantômes dans la
+    // table. On streame donc directement dans la machine à états : la
+    // mémoire reste en O(open_sessions), pas O(events).
     let since = at - chrono::Duration::days(90);
     let from_s = since.format("%Y-%m-%d %H:%M:%S").to_string();
     let to_s = at.format("%Y-%m-%d %H:%M:%S").to_string();
-    let mut cmd = Command::new("journalctl");
-    cmd.args([
-        "--since", &from_s,
-        "--until", &to_s,
-        "-o", "json", "--no-pager",
-        "_COMM=systemd-logind",
-    ]);
-    let entries = read_journal_capped(&mut cmd).map(|(v, _)| v).unwrap_or_default();
 
     let mut active: HashMap<String, String> = HashMap::new();
-    for v in entries {
+
+    let child = Command::new("journalctl")
+        .args([
+            "--since", &from_s,
+            "--until", &to_s,
+            "-o", "json", "--no-pager",
+            "_COMM=systemd-logind",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn();
+    let Ok(mut child) = child else { return active; };
+    let Some(stdout) = child.stdout.take() else {
+        let _ = child.wait();
+        return active;
+    };
+
+    let reader = BufReader::new(stdout);
+    for line in reader.lines() {
+        let Ok(line) = line else { break };
+        let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
         let Some(msg) = v.get("MESSAGE").and_then(|x| x.as_str()) else { continue };
 
         if let Some((id, user)) = parse_new_session(msg) {
@@ -343,11 +358,11 @@ pub fn find_open_sessions_at(at: DateTime<Local>) -> HashMap<String, String> {
                 || lower.contains("system is shutting down")
                 || lower.contains("system is halting")
             {
-                // Toutes les sessions s'arrêtent au reboot/shutdown.
                 active.clear();
             }
         }
     }
+    let _ = child.wait();
     active
 }
 

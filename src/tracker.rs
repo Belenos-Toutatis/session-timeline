@@ -69,7 +69,11 @@ impl Deps {
 // Recherche manuelle dans $PATH : évite de dépendre du binaire `which`
 // (non POSIX) et ferme la fenêtre où un faux `which` placé en tête de PATH
 // par un attaquant fausserait la détection des dépendances.
+// On teste aussi le bit exécutable (équivalent `access(X_OK)`) pour ne pas
+// faux-positiver sur un fichier régulier non exécutable laissé par une
+// désinstallation partielle.
 fn which(bin: &str) -> bool {
+    use std::os::unix::fs::PermissionsExt;
     if bin.is_empty() || bin.contains('/') {
         return false;
     }
@@ -77,7 +81,11 @@ fn which(bin: &str) -> bool {
     path.split(':')
         .filter(|d| !d.is_empty())
         .map(|d| Path::new(d).join(bin))
-        .any(|p| p.is_file())
+        .any(|p| {
+            std::fs::metadata(&p)
+                .map(|m| m.is_file() && (m.permissions().mode() & 0o111) != 0)
+                .unwrap_or(false)
+        })
 }
 
 const SCRIPT_CONTENT: &str = r#"#!/usr/bin/env bash
