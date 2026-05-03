@@ -189,12 +189,16 @@ impl App {
     }
 
     fn from_dt(&self) -> DateTime<Local> {
-        Local.from_local_datetime(&self.from_date.and_hms_opt(0, 0, 0).unwrap())
-            .single().unwrap_or_else(Local::now)
+        let naive = self.from_date.and_hms_opt(0, 0, 0)
+            .unwrap_or_else(|| self.from_date.and_hms_opt(0, 0, 1)
+                .expect("00:00:00 ou 00:00:01 doit exister sur toute date"));
+        Local.from_local_datetime(&naive).single().unwrap_or_else(Local::now)
     }
     fn to_dt(&self) -> DateTime<Local> {
-        Local.from_local_datetime(&self.to_date.and_hms_opt(23, 59, 59).unwrap())
-            .single().unwrap_or_else(Local::now)
+        let naive = self.to_date.and_hms_opt(23, 59, 59)
+            .unwrap_or_else(|| self.to_date.and_hms_opt(23, 59, 0)
+                .expect("23:59:59 ou 23:59:00 doit exister sur toute date"));
+        Local.from_local_datetime(&naive).single().unwrap_or_else(Local::now)
     }
     fn effective_to_dt(&self) -> DateTime<Local> { self.to_dt().min(Local::now()) }
     fn total_hours(&self) -> f32 {
@@ -1013,7 +1017,7 @@ enum TickLevel { None, Minor, Mid, Major }
 
 fn pick_nice_step(h: f32) -> i64 {
     for &n in NICE_STEPS_H { if (n as f32) >= h { return n; } }
-    *NICE_STEPS_H.last().unwrap()
+    *NICE_STEPS_H.last().expect("NICE_STEPS_H est une constante non vide")
 }
 fn next_nice_step(s: i64) -> i64 {
     for &n in NICE_STEPS_H { if n > s { return n; } }

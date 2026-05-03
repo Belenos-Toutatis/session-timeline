@@ -4,6 +4,7 @@ mod desktop;
 mod i18n;
 mod journal;
 mod model;
+mod paths;
 mod prefs;
 mod timeline;
 mod tracker;

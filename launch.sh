@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # launch.sh — Lance Session Timeline. Compile si besoin.
-set -e
+set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN="$DIR/target/release/session-timeline"
 if [ ! -f "$BIN" ]; then

@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 # uninstall.sh — Retire Session Timeline du menu système (équivalent CLI du wrapper GUI).
-set -e
+set -euo pipefail
+
+case "$HOME" in
+  ""|[!/]*)
+    echo "Erreur : HOME doit être un chemin absolu (HOME=$HOME)" >&2
+    exit 1
+    ;;
+  *[\"\'\`\$\\]*|*$'\n'*|*$'\r'*|*$'\t'*)
+    echo "Erreur : HOME contient des caractères non sûrs (HOME=$HOME)" >&2
+    exit 1
+    ;;
+esac
+
 APP_ID="session-timeline"
 
 systemctl --user disable --now screen-state-tracker.service 2>/dev/null || true

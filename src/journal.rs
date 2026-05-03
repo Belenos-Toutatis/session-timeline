@@ -3,13 +3,73 @@ use anyhow::{Context, Result};
 use chrono::{DateTime, Local, TimeZone};
 use serde_json::Value;
 use std::collections::HashMap;
-use std::process::Command;
+use std::io::{BufRead, BufReader, Read};
+use std::process::{Command, Stdio};
+
+const JOURNAL_MAX_BYTES: u64 = 128 * 1024 * 1024;
 
 /// Convertit un timestamp µs systemd en DateTime<Local>.
 fn ts_us_to_local(us: i64) -> Option<DateTime<Local>> {
     let secs = us / 1_000_000;
     let nanos = ((us % 1_000_000) * 1000) as u32;
     Local.timestamp_opt(secs, nanos).single()
+}
+
+/// Spawn `cmd` et collecte la sortie JSON ligne par ligne, plafonnée à
+/// `JOURNAL_MAX_BYTES`. Retourne `(values, truncated)`. Stderr est drainé en
+/// parallèle pour ne pas bloquer journalctl si le pipe se remplit.
+fn read_journal_capped(cmd: &mut Command) -> Result<(Vec<Value>, bool)> {
+    let mut child = cmd
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .with_context(|| "exécution journalctl")?;
+
+    let stdout = child.stdout.take().context("stdout journalctl")?;
+    let mut stderr = child.stderr.take().context("stderr journalctl")?;
+
+    let stderr_join = std::thread::spawn(move || {
+        let mut buf = String::new();
+        let _ = stderr.by_ref().take(64 * 1024).read_to_string(&mut buf);
+        buf
+    });
+
+    let mut reader = BufReader::new(stdout);
+    let mut results = Vec::new();
+    let mut buf = String::new();
+    let mut bytes: u64 = 0;
+    let mut truncated = false;
+
+    loop {
+        buf.clear();
+        let n = reader.read_line(&mut buf).context("lecture journalctl")?;
+        if n == 0 { break; }
+        bytes = bytes.saturating_add(n as u64);
+        if bytes > JOURNAL_MAX_BYTES {
+            truncated = true;
+            // Drainer pour libérer le pipe et laisser journalctl finir proprement.
+            let mut sink = std::io::sink();
+            let _ = std::io::copy(&mut reader, &mut sink);
+            break;
+        }
+        if let Ok(v) = serde_json::from_str::<Value>(buf.trim()) {
+            results.push(v);
+        }
+    }
+
+    let status = child.wait().context("wait journalctl")?;
+    let stderr_text = stderr_join.join().unwrap_or_default();
+
+    if !status.success() && !truncated {
+        anyhow::bail!("journalctl a échoué : {}", stderr_text.trim());
+    }
+    if truncated {
+        eprintln!(
+            "journalctl: sortie tronquée à {} MiB",
+            JOURNAL_MAX_BYTES / (1024 * 1024)
+        );
+    }
+    Ok((results, truncated))
 }
 
 /// Lance journalctl avec une plage de dates et des arguments additionnels.
@@ -21,12 +81,7 @@ fn run_journalctl(from: &str, to: &str, extra: &[&str]) -> Result<Vec<Value>> {
         .arg("-o").arg("json")
         .arg("--no-pager");
     for a in extra { cmd.arg(a); }
-    let out = cmd.output().with_context(|| "exécution journalctl")?;
-    if !out.status.success() {
-        anyhow::bail!("journalctl a échoué : {}", String::from_utf8_lossy(&out.stderr));
-    }
-    let s = String::from_utf8_lossy(&out.stdout);
-    Ok(s.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect())
+    Ok(read_journal_capped(&mut cmd)?.0)
 }
 
 fn run_journalctl_user(from: &str, to: &str, extra: &[&str]) -> Result<Vec<Value>> {
@@ -37,10 +92,8 @@ fn run_journalctl_user(from: &str, to: &str, extra: &[&str]) -> Result<Vec<Value
         .arg("-o").arg("json")
         .arg("--no-pager");
     for a in extra { cmd.arg(a); }
-    let out = cmd.output().with_context(|| "exécution journalctl --user")?;
-    if !out.status.success() { return Ok(vec![]); }
-    let s = String::from_utf8_lossy(&out.stdout);
-    Ok(s.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect())
+    // Le journal --user peut ne pas exister ; tolérer l'erreur silencieusement.
+    Ok(read_journal_capped(&mut cmd).map(|(v, _)| v).unwrap_or_default())
 }
 
 fn extract_ts(v: &Value) -> Option<DateTime<Local>> {
@@ -259,17 +312,22 @@ pub fn fetch_tracker_events(from: DateTime<Local>, to: DateTime<Local>) -> Resul
 /// Permet de connaître l'utilisateur déjà loggué au début de la fenêtre, même s'il n'y a aucun
 /// événement de session dans la fenêtre elle-même.
 pub fn find_open_sessions_at(at: DateTime<Local>) -> HashMap<String, String> {
+    // Tout reboot/shutdown vide la table : remonter au-delà de ~90 jours est
+    // inutile en pratique et empêche un journal volumineux de saturer la RAM.
+    let since = at - chrono::Duration::days(90);
+    let from_s = since.format("%Y-%m-%d %H:%M:%S").to_string();
     let to_s = at.format("%Y-%m-%d %H:%M:%S").to_string();
-    let out = Command::new("journalctl")
-        .args(["--until", &to_s, "-o", "json", "--no-pager", "_COMM=systemd-logind"])
-        .output();
-    let Ok(out) = out else { return HashMap::new(); };
-    if !out.status.success() { return HashMap::new(); }
-    let s = String::from_utf8_lossy(&out.stdout);
+    let mut cmd = Command::new("journalctl");
+    cmd.args([
+        "--since", &from_s,
+        "--until", &to_s,
+        "-o", "json", "--no-pager",
+        "_COMM=systemd-logind",
+    ]);
+    let entries = read_journal_capped(&mut cmd).map(|(v, _)| v).unwrap_or_default();
 
     let mut active: HashMap<String, String> = HashMap::new();
-    for line in s.lines() {
-        let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
+    for v in entries {
         let Some(msg) = v.get("MESSAGE").and_then(|x| x.as_str()) else { continue };
 
         if let Some((id, user)) = parse_new_session(msg) {

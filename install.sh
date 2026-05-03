@@ -2,7 +2,21 @@
 # install.sh — Installe Session Timeline dans le menu Applications.
 # Pose un .desktop principal + un .desktop "Désinstaller", l'icône SVG, et un wrapper
 # graphique de désinstallation utilisable depuis Activités sans terminal.
-set -e
+set -euo pipefail
+
+# $HOME est interpolé dans des heredocs et des fichiers .desktop. On refuse
+# toute valeur qui rendrait cette interpolation exploitable (LDAP/NIS/CI où
+# un admin malveillant peut fixer HOME à `/tmp";rm -rf ~;"`).
+case "$HOME" in
+  ""|[!/]*)
+    echo "Erreur : HOME doit être un chemin absolu (HOME=$HOME)" >&2
+    exit 1
+    ;;
+  *[\"\'\`\$\\]*|*$'\n'*|*$'\r'*|*$'\t'*)
+    echo "Erreur : HOME contient des caractères non sûrs (HOME=$HOME)" >&2
+    exit 1
+    ;;
+esac
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN_SRC="$DIR/target/release/session-timeline"

@@ -5,13 +5,12 @@ use anyhow::{Context, Result};
 use std::path::PathBuf;
 use std::process::Command;
 
+use crate::paths::{home, safe_write, validated_home};
+
 const APP_NAME: &str = "Session Timeline";
 const APP_ID: &str = "session-timeline";
 const UNINST_ID: &str = "session-timeline-uninstall";
 
-fn home() -> PathBuf {
-    std::env::var("HOME").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/root"))
-}
 fn bin_dir() -> PathBuf { home().join(".local/bin") }
 fn apps_dir() -> PathBuf { home().join(".local/share/applications") }
 fn icons_dir() -> PathBuf { home().join(".local/share/icons/hicolor/scalable/apps") }
@@ -29,20 +28,16 @@ pub fn is_installed() -> bool {
 
 pub const ICON_SVG: &str = include_str!("../assets/session-timeline.svg");
 
-fn make_executable(p: &PathBuf) -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    let mut perm = std::fs::metadata(p)?.permissions();
-    perm.set_mode(0o755);
-    std::fs::set_permissions(p, perm)?;
-    Ok(())
-}
-
 fn current_binary_path() -> Result<PathBuf> {
     std::env::current_exe().context("introuvable : binaire courant")
 }
 
 /// Pose tous les fichiers d'intégration. Idempotent.
 pub fn install() -> Result<()> {
+    // $HOME est interpolé dans des scripts bash et des fichiers .desktop ;
+    // on refuse toute valeur qui rendrait cette interpolation exploitable.
+    validated_home()?;
+
     std::fs::create_dir_all(bin_dir()).context("création ~/.local/bin")?;
     std::fs::create_dir_all(apps_dir()).context("création ~/.local/share/applications")?;
     std::fs::create_dir_all(icons_dir()).context("création répertoire icônes")?;
@@ -54,15 +49,15 @@ pub fn install() -> Result<()> {
     std::os::unix::fs::symlink(&target, &link).context("création du symlink")?;
 
     // Icône
-    std::fs::write(icon_file(), ICON_SVG).context("écriture de l'icône")?;
+    safe_write(&icon_file(), ICON_SVG.as_bytes(), 0o644).context("écriture de l'icône")?;
 
     // Script CLI uninstall
     let uninst = format!(r#"#!/usr/bin/env bash
 # Désinstalle Session Timeline (CLI). Pour la version graphique : {gui}
 exec "{gui}" "$@"
 "#, gui = uninstall_gui().display());
-    std::fs::write(uninstall_script(), uninst).context("écriture script uninstall")?;
-    make_executable(&uninstall_script())?;
+    safe_write(&uninstall_script(), uninst.as_bytes(), 0o755)
+        .context("écriture script uninstall")?;
 
     // Wrapper GUI uninstall (zenity)
     let gui_script = format!(r##"#!/usr/bin/env bash
@@ -120,8 +115,8 @@ fi
         symlink = binary_symlink().display(),
         uninst_script = uninstall_script().display(),
     );
-    std::fs::write(uninstall_gui(), gui_script).context("écriture wrapper GUI")?;
-    make_executable(&uninstall_gui())?;
+    safe_write(&uninstall_gui(), gui_script.as_bytes(), 0o755)
+        .context("écriture wrapper GUI")?;
 
     // .desktop principal
     let desktop_main = format!("[Desktop Entry]\n\
@@ -135,7 +130,8 @@ Terminal=false\n\
 StartupNotify=true\n\
 StartupWMClass={icon_id}\n\
 ", app = APP_NAME, bin = binary_symlink().display(), icon_id = APP_ID);
-    std::fs::write(desktop_file(), desktop_main).context("écriture .desktop principal")?;
+    safe_write(&desktop_file(), desktop_main.as_bytes(), 0o644)
+        .context("écriture .desktop principal")?;
 
     // .desktop uninstaller
     let desktop_uninst = format!("[Desktop Entry]\n\
@@ -147,7 +143,8 @@ Icon=edit-delete\n\
 Categories=System;Settings;\n\
 Terminal=false\n\
 ", app = APP_NAME, gui = uninstall_gui().display());
-    std::fs::write(uninstall_desktop(), desktop_uninst).context("écriture .desktop uninstaller")?;
+    safe_write(&uninstall_desktop(), desktop_uninst.as_bytes(), 0o644)
+        .context("écriture .desktop uninstaller")?;
 
     // Refresh des bases (best-effort, lent)
     let _ = Command::new("update-desktop-database").arg(apps_dir()).status();

@@ -22,9 +22,24 @@ fn config_dir() -> PathBuf {
 
 fn prefs_path() -> PathBuf { config_dir().join("prefs.json") }
 
+const MAX_PREFS_BYTES: u64 = 1 * 1024 * 1024;
+
 impl Prefs {
     pub fn load() -> Self {
-        match std::fs::read_to_string(prefs_path()) {
+        let path = prefs_path();
+        // Cap : un fichier pathologiquement gros (un autre process qui écrit
+        // dans le home, un disque qui se remplit) ferait exploser la RAM
+        // avant que serde rejette le contenu.
+        if let Ok(meta) = std::fs::metadata(&path) {
+            if meta.len() > MAX_PREFS_BYTES {
+                eprintln!(
+                    "prefs.json fait {} octets, ignoré (cap : {} octets)",
+                    meta.len(), MAX_PREFS_BYTES
+                );
+                return Self::default();
+            }
+        }
+        match std::fs::read_to_string(&path) {
             Ok(s) => serde_json::from_str(&s).unwrap_or_default(),
             Err(_) => Self::default(),
         }

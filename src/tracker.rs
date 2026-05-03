@@ -1,13 +1,11 @@
 use anyhow::{Context, Result};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+
+use crate::paths::{home, safe_write, validated_home};
 
 const SCRIPT_NAME: &str = "screen-state-tracker";
 pub const SERVICE_NAME: &str = "screen-state-tracker.service";
-
-fn home() -> PathBuf {
-    std::env::var("HOME").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/root"))
-}
 
 fn script_path() -> PathBuf { home().join(".local/bin").join(SCRIPT_NAME) }
 fn service_path() -> PathBuf { home().join(".config/systemd/user").join(SERVICE_NAME) }
@@ -68,10 +66,18 @@ impl Deps {
     pub fn all_ok(&self) -> bool { self.dbus_monitor && self.systemd_cat && self.journalctl }
 }
 
+// Recherche manuelle dans $PATH : évite de dépendre du binaire `which`
+// (non POSIX) et ferme la fenêtre où un faux `which` placé en tête de PATH
+// par un attaquant fausserait la détection des dépendances.
 fn which(bin: &str) -> bool {
-    Command::new("which").arg(bin).output()
-        .map(|o| o.status.success())
-        .unwrap_or(false)
+    if bin.is_empty() || bin.contains('/') {
+        return false;
+    }
+    let Ok(path) = std::env::var("PATH") else { return false; };
+    path.split(':')
+        .filter(|d| !d.is_empty())
+        .map(|d| Path::new(d).join(bin))
+        .any(|p| p.is_file())
 }
 
 const SCRIPT_CONTENT: &str = r#"#!/usr/bin/env bash
@@ -121,22 +127,35 @@ ExecStart=%h/.local/bin/screen-state-tracker
 Restart=on-failure
 RestartSec=5
 
+# Durcissement (defense-in-depth — le script ne fait que lire DBus et écrire
+# dans le journal user, donc rien de tout ceci n'a d'impact fonctionnel).
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+
 [Install]
 WantedBy=default.target
 ";
 
 pub fn install() -> Result<()> {
+    validated_home()?;
+
     let sp = script_path();
     let svc = service_path();
-    std::fs::create_dir_all(sp.parent().unwrap()).context("création ~/.local/bin")?;
-    std::fs::create_dir_all(svc.parent().unwrap()).context("création ~/.config/systemd/user")?;
-    std::fs::write(&sp, SCRIPT_CONTENT).context("écriture du script")?;
-    std::fs::write(&svc, SERVICE_CONTENT).context("écriture du service")?;
-
-    use std::os::unix::fs::PermissionsExt;
-    let mut perm = std::fs::metadata(&sp)?.permissions();
-    perm.set_mode(0o755);
-    std::fs::set_permissions(&sp, perm)?;
+    let sp_parent = sp.parent().context("script_path() sans parent")?;
+    let svc_parent = svc.parent().context("service_path() sans parent")?;
+    std::fs::create_dir_all(sp_parent).context("création ~/.local/bin")?;
+    std::fs::create_dir_all(svc_parent).context("création ~/.config/systemd/user")?;
+    safe_write(&sp, SCRIPT_CONTENT.as_bytes(), 0o755).context("écriture du script")?;
+    safe_write(&svc, SERVICE_CONTENT.as_bytes(), 0o644).context("écriture du service")?;
 
     sysctl(&["daemon-reload"])?;
     sysctl(&["enable", "--now", SERVICE_NAME])?;
@@ -172,8 +191,33 @@ fn sysctl(args: &[&str]) -> Result<()> {
 
 /// Installe un paquet apt via pkexec (dialogue PolicyKit GNOME pour le mot de passe).
 pub fn install_apt_package(pkg: &str) -> Result<()> {
+    // Whitelist conforme à la spec apt (Debian Policy §5.6.7) : empêche
+    // qu'une éventuelle source dynamique future puisse glisser une option
+    // (`--`) ou un métacaractère interprété par env/pkexec.
+    let valid = !pkg.is_empty()
+        && pkg.len() <= 64
+        && pkg.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '+' | '-'))
+        && !pkg.starts_with('-');
+    if !valid {
+        anyhow::bail!("nom de paquet apt invalide : {pkg:?}");
+    }
+
+    // `env -i` neutralise l'environnement hérité (défense en profondeur
+    // au-dessus de la sanitization déjà faite par pkexec) ; `--` empêche
+    // apt-get de traiter `pkg` comme une option.
     let out = Command::new("pkexec")
-        .args(["apt-get", "install", "-y", pkg])
+        .args([
+            "env",
+            "-i",
+            "PATH=/usr/sbin:/usr/bin:/sbin:/bin",
+            "DEBIAN_FRONTEND=noninteractive",
+            "LC_ALL=C",
+            "apt-get",
+            "install",
+            "-y",
+            "--",
+            pkg,
+        ])
         .output()
         .with_context(|| format!("pkexec apt-get install {}", pkg))?;
     if !out.status.success() {
